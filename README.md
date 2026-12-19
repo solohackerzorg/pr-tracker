@@ -1,19 +1,54 @@
-# PR Tracker
+# PR Tracker: GitHub Pull Request Tracker CLI for Open Source Contributors
 
-Open-source contributors often have pull requests spread across many repositories. Some need changes, some have failing checks, some are approved, and some have simply gone quiet. Checking every repository by hand wastes time and makes it easy to miss the one pull request that needs attention today.
+[![Tests](https://github.com/solohackerzorg/pr-tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/solohackerzorg/pr-tracker/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 
-PR Tracker solves that problem from the terminal. Give it a GitHub username and it lists every open pull request, grouped by what needs action first.
+**PR Tracker is a free, open source command line tool that tracks all your open GitHub pull requests across every repository and tells you which ones need attention first.**
 
-## What it finds
+If you contribute to open source, your pull requests quickly spread across many projects. One PR has changes requested by a reviewer. Another has failing CI checks. A third is approved and ready to merge. A fourth has gone quiet for a week and nobody has replied. Checking every repository by hand wastes time, and the pull request that needs you today is the easiest one to miss.
 
-- Changes requested by a reviewer
-- Failing checks
-- Approved pull requests that look ready
-- Stale pull requests with no update for seven days
-- Pull requests with no response after three days
-- Draft pull requests
+PR Tracker solves this problem from your terminal. Give it a GitHub username and it uses the GitHub GraphQL API to list every open pull request by that author, sorted by action priority, so you always know what to fix, follow up, or merge next.
 
-## Install
+## Why use a pull request tracker?
+
+- **Never miss requested changes.** Reviewer feedback waiting on you is shown first.
+- **Catch failing checks early.** Pull requests with failing or errored CI status are flagged before they go stale.
+- **Spot approved pull requests.** Approved PRs that look ready to merge are grouped together.
+- **Find stale pull requests.** Anything untouched for seven days or more is marked stale.
+- **Find ignored pull requests.** PRs with zero comments after three days are marked as no response, so you know where a polite follow up may help.
+- **Keep drafts separate.** Draft pull requests are listed last instead of mixing with work that is ready for review.
+- **Automate your workflow.** JSON output makes it easy to feed pull request status into scripts, dashboards, cron jobs, and GitHub Actions reports.
+
+## Features
+
+- Tracks open GitHub pull requests for any username across all public repositories
+- Sorts pull requests by action priority, then by age
+- Detects changes requested, failing checks, approved, stale, no response, waiting, and draft states
+- Filter output by status, for example only stale pull requests
+- JSON output for scripts, dashboards, and automation
+- Uses the official GitHub GraphQL API, no web scraping
+- Zero runtime dependencies, pure Python standard library
+- Works on Windows, macOS, and Linux
+- MIT licensed and free to use, modify, and share
+
+## Pull request statuses explained
+
+PR Tracker assigns exactly one status to every open pull request, checked in this priority order:
+
+| Priority | Status | Meaning |
+| --- | --- | --- |
+| 1 | `changes-requested` | A reviewer requested changes. This needs your action first. |
+| 2 | `checks-failing` | The latest commit has failing or errored status checks. |
+| 3 | `ready` | The pull request is approved and looks ready to merge. |
+| 4 | `stale` | No update for seven days or more. |
+| 5 | `no-response` | Zero comments and no update for three days or more. |
+| 6 | `waiting` | Open and recently active, waiting on reviewers. |
+| 7 | `draft` | Draft pull request, not yet ready for review. |
+
+## Installation
+
+PR Tracker requires Python 3.10 or newer.
 
 ```bash
 git clone https://github.com/solohackerzorg/pr-tracker.git
@@ -21,35 +56,49 @@ cd pr-tracker
 pip install .
 ```
 
-## Use
+## Quick start
 
-Create a fine-grained GitHub token with read access to public repositories, then run:
+Create a fine grained GitHub personal access token with read access to public repositories, set it as an environment variable, and run the tracker with a GitHub username.
+
+Linux and macOS:
 
 ```bash
 export GITHUB_TOKEN="your-token"
 pr-tracker solohackerzorg
 ```
 
-PowerShell:
+Windows PowerShell:
 
 ```powershell
 $env:GITHUB_TOKEN="your-token"
 pr-tracker solohackerzorg
 ```
 
-Only stale pull requests:
+Replace `solohackerzorg` with any GitHub username to track that contributor's open pull requests.
+
+## Usage
+
+Show all open pull requests sorted by action priority:
 
 ```bash
-pr-tracker solohackerzorg --status stale
+pr-tracker <github-username>
 ```
 
-JSON output for scripts and dashboards:
+Show only stale pull requests that have not been updated in seven days:
 
 ```bash
-pr-tracker solohackerzorg --json
+pr-tracker <github-username> --status stale
 ```
 
-## Example
+The `--status` filter accepts any status name: `changes-requested`, `checks-failing`, `ready`, `stale`, `no-response`, `waiting`, or `draft`.
+
+Get JSON output for scripts, dashboards, and automation:
+
+```bash
+pr-tracker <github-username> --json
+```
+
+## Example output
 
 ```text
 Open PRs for solohackerzorg: 3
@@ -62,20 +111,71 @@ Summary: changes-requested=1, no-response=1, ready=1
   https://github.com/example/tool/pull/7
 ```
 
+The number in brackets is how many days have passed since the pull request was last updated.
+
+## How it works
+
+PR Tracker sends one search query to the GitHub GraphQL API for open pull requests by the given author. For each pull request it reads the repository, number, title, URL, draft state, last update time, comment count, review decision, and the status check rollup of the latest commit. It then classifies each pull request into one action status and sorts the list so the pull requests that need you most come first. Up to 100 open pull requests are returned per run.
+
+Your token is only read from the `GITHUB_TOKEN` environment variable and is only sent to `api.github.com`. Nothing is stored, tracked, or sent anywhere else.
+
+## Who is this for?
+
+- Open source contributors with pull requests open in many repositories
+- Maintainers who also contribute to other projects and want one daily status view
+- Students and new contributors learning how pull request review cycles work
+- Developers who want a simple pull request dashboard in the terminal instead of another web app
+- Anyone building automation around GitHub pull request status, stale PR reports, or contributor activity
+
+## Frequently asked questions
+
+### How do I find all my open pull requests on GitHub?
+
+Install PR Tracker, set your `GITHUB_TOKEN`, and run `pr-tracker <your-username>`. It lists every open pull request you have authored across all public repositories, sorted by what needs action first.
+
+### How do I find stale pull requests?
+
+Run `pr-tracker <your-username> --status stale`. Any open pull request with no update for seven days or more is reported as stale, unless it already has a higher priority status such as changes requested or failing checks.
+
+### Does PR Tracker work for other people's pull requests?
+
+Yes. Pass any GitHub username and it tracks that person's open pull requests. This is useful for mentors, team leads, and maintainers watching contributor activity.
+
+### Is a GitHub token required?
+
+Yes. The GitHub GraphQL API requires authentication. A fine grained token with read access to public repositories is enough. PR Tracker never asks for write access and never modifies your pull requests.
+
+### Can I use the output in scripts or dashboards?
+
+Yes. Add `--json` to get machine readable output with repository, number, title, URL, status, age in days, and comment count for every pull request.
+
 ## Development
 
 ```bash
+git clone https://github.com/solohackerzorg/pr-tracker.git
+cd pr-tracker
 pip install pytest
 pytest
 ```
 
+Contributions are welcome. Bug reports, feature requests, and pull requests that improve pull request tracking, status detection, or output formats are all appreciated. Please open an issue first for larger changes so the direction can be agreed before you write code.
+
 ## Roadmap
 
-- Follow-up reminders after a configurable number of days
+- Follow up reminders after a configurable number of days
 - Repository and label filters
-- Markdown report export
+- Markdown report export for weekly contributor updates
 - GitHub Actions scheduled report
+- Configurable stale and no response thresholds
 
 ## License
 
-MIT
+PR Tracker is open source software released under the [MIT License](LICENSE).
+
+## Author
+
+Built by [Muhammad Naseer](https://github.com/solohackerzorg), an open source contributor working across cyber security, networking, and Linux projects.
+
+---
+
+**Keywords:** GitHub pull request tracker, stale pull request finder, open source contributor tool, pull request dashboard, GitHub CLI tool, Python CLI, developer productivity, code review tracker, failing checks finder, approved pull requests, GitHub GraphQL API, contributor workflow automation.

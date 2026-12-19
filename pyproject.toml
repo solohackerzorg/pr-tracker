@@ -1,19 +1,51 @@
 [build-system]
-requires=["setuptools>=68"]
-build-backend="setuptools.build_meta"
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
 
 [project]
-name="pr-tracker"
-version="0.1.0"
-description="Find stale, blocked and ready GitHub pull requests from the terminal."
-readme="README.md"
-requires-python=">=3.10"
-license={text="MIT"}
-authors=[{name="Muhammad Naseer"}]
-keywords=["github","pull-requests","open-source","productivity"]
+name = "pr-tracker"
+version = "0.1.0"
+description = "GitHub pull request tracker CLI for open source contributors. Find stale, blocked, approved and ready pull requests across all repositories from the terminal."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Muhammad Naseer" }]
+keywords = [
+    "github",
+    "pull-requests",
+    "pull-request-tracker",
+    "stale-pull-requests",
+    "open-source",
+    "contributor-tools",
+    "code-review",
+    "developer-productivity",
+    "cli",
+    "github-api",
+    "graphql",
+    "automation",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development",
+    "Topic :: Software Development :: Version Control :: Git",
+    "Topic :: Utilities",
+]
+
+[project.urls]
+Homepage = "https://github.com/solohackerzorg/pr-tracker"
+Repository = "https://github.com/solohackerzorg/pr-tracker"
+Issues = "https://github.com/solohackerzorg/pr-tracker/issues"
 
 [project.scripts]
-pr-tracker="pr_tracker.cli:main"
+pr-tracker = "pr_tracker.cli:main"
 
 [tool.setuptools]
-packages=["pr_tracker"]
+packages = ["pr_tracker"]
