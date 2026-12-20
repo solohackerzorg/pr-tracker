@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR Tracker — Which pull request needs you first | GitHub PR dashboard</title>
+<meta name="description" content="Free GitHub pull request tracker by Muhammad Naseer. Enter a username and see every open PR grouped by action priority: changes requested, approved, stale, no response, waiting and drafts. English and Roman Urdu.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta property="og:title" content="PR Tracker — which pull request needs you first">
+<meta property="og:description" content="Every open GitHub PR for a username, grouped by what needs action first. No token needed in the browser. By Muhammad Naseer.">
+<meta property="og:image" content="https://solohackerzorg.github.io/pr-tracker/logo.svg">
+<style>
+:root{
+  --bg:#030a08; --panel:#06140f; --panel2:#081c14; --line:#123527; --line2:#1d5c40;
+  --text:#eafff3; --muted:#8fb8a4; --dim:#5d8271;
+  --green:#00ff9d; --cyan:#00e5ff; --violet:#7c5cff; --bad:#ff5470; --warn:#ffc857; --orange:#ff9f43;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:var(--sans);color:var(--text);background:var(--bg);overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-2;
+  background:
+    radial-gradient(820px 460px at 88% -8%,rgba(124,92,255,.16),transparent 60%),
+    radial-gradient(720px 520px at -10% 22%,rgba(0,255,157,.12),transparent 60%),
+    radial-gradient(560px 420px at 60% 115%,rgba(0,229,255,.10),transparent 60%),
+    var(--bg)}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    linear-gradient(rgba(0,255,157,.045) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,255,157,.045) 1px,transparent 1px),
+    repeating-linear-gradient(0deg,rgba(255,255,255,.016) 0 1px,transparent 1px 3px);
+  background-size:44px 44px,44px 44px,100% 3px}
+a{color:var(--cyan)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px 70px}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:22px 0 6px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text)}
+.brand img{width:44px;height:44px;border-radius:11px;box-shadow:0 0 22px rgba(0,255,157,.35)}
+.brand b{font-family:var(--mono);font-size:21px;letter-spacing:.2px}
+.brand b span{color:var(--green)}
+.brand small{display:block;color:var(--dim);font-family:var(--mono);font-size:11px;margin-top:2px}
+nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+nav a{font-family:var(--mono);font-size:13px;color:var(--muted);text-decoration:none;border:1px dashed var(--line2);padding:7px 12px;border-radius:999px}
+nav a:hover{color:var(--green);border-color:var(--green)}
+.lang{display:flex;border:1px solid var(--line2);border-radius:999px;overflow:hidden}
+.lang button{background:transparent;border:0;color:var(--muted);font-family:var(--mono);font-size:12px;padding:8px 13px;cursor:pointer}
+.lang button.on{background:var(--green);color:#02130b;font-weight:700}
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:34px;align-items:center;padding:44px 0 10px}
+.kicker{font-family:var(--mono);color:var(--green);font-size:13px;letter-spacing:2px;text-transform:uppercase}
+h1{font-size:clamp(34px,5.4vw,58px);line-height:1.04;margin:14px 0 16px;letter-spacing:-.5px}
+h1 .hl{color:var(--green);text-shadow:0 0 26px rgba(0,255,157,.45)}
+.lede{color:var(--muted);font-size:17px;line-height:1.65;max-width:34em}
+.sticker{display:inline-block;transform:rotate(-2deg);background:var(--warn);color:#241a02;
+  font-family:var(--mono);font-size:12px;font-weight:700;padding:6px 12px;border-radius:4px;
+  box-shadow:0 6px 18px rgba(0,0,0,.45);margin-top:18px}
+.term{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line2);
+  border-radius:16px;box-shadow:0 30px 70px rgba(0,0,0,.55),0 0 0 1px rgba(0,255,157,.05),0 0 44px rgba(0,229,255,.08);
+  transform:rotate(.6deg);overflow:hidden}
+.term-bar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);background:rgba(0,0,0,.35)}
+.dot{width:12px;height:12px;border-radius:50%}
+.dot.r{background:#ff5f57}.dot.y{background:#febc2e}.dot.g{background:#28c840}
+.term-title{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin-left:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--green);display:flex;align-items:center;gap:6px}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.term-body{padding:20px;font-family:var(--mono)}
+.prompt{color:var(--dim);font-size:13px;margin-bottom:12px}
+.prompt b{color:var(--cyan);font-weight:600}
+.cmdline{display:flex;align-items:center;gap:10px;background:#020805;border:1px solid var(--line2);border-radius:12px;padding:8px 8px 8px 16px}
+.cmdline .dollar{color:var(--green);font-weight:700}
+.cmdline .cmd{color:var(--muted);white-space:nowrap}
+.cmdline input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--text);
+  font-family:var(--mono);font-size:16px;padding:10px 2px}
+.cmdline input::placeholder{color:#3d5c4c}
+.run{background:var(--green);color:#02130b;border:0;border-radius:9px;font-family:var(--mono);
+  font-weight:800;font-size:14px;padding:13px 20px;cursor:pointer;box-shadow:0 0 22px rgba(0,255,157,.4);white-space:nowrap}
+.run:hover{filter:brightness(1.08)}
+.run:disabled{opacity:.5;cursor:wait}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.chip{font-family:var(--mono);font-size:12.5px;color:var(--muted);background:transparent;
+  border:1px dashed var(--line2);border-radius:999px;padding:6px 12px;cursor:pointer}
+.chip:hover{color:var(--green);border-color:var(--green)}
+.log{margin-top:18px;font-size:13px;line-height:1.85;color:var(--muted);min-height:26px;word-break:break-word}
+.log .ok{color:var(--green)} .log .bad{color:var(--bad)} .log .warn{color:var(--warn)} .log .dim{color:var(--dim)}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line2);border-top-color:var(--green);
+  border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:8px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.cursor{display:inline-block;width:9px;height:17px;background:var(--green);vertical-align:-3px;animation:pulse 1s steps(1) infinite}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:36px 0 6px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.stat b{font-family:var(--mono);font-size:30px;display:block}
+.stat span{color:var(--dim);font-family:var(--mono);font-size:11.5px;text-transform:uppercase;letter-spacing:1px}
+.stat.hot b{color:var(--bad)} .stat.ready b{color:var(--green)} .stat.stale b{color:var(--warn)} .stat.total b{color:var(--cyan)}
+.group{margin-top:30px}
+.group-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.group-head h2{font-family:var(--mono);font-size:18px;margin:0}
+.group-head .count{font-family:var(--mono);font-size:12px;color:#02130b;background:var(--muted);
+  border-radius:999px;padding:2px 10px;font-weight:700}
+.group-head p{margin:0;color:var(--dim);font-size:13.5px}
+.pr{display:flex;gap:14px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);
+  border-left:4px solid var(--line2);border-radius:12px;padding:15px 17px;margin-bottom:10px;text-decoration:none;color:var(--text)}
+.pr:hover{border-color:var(--line2);background:var(--panel2)}
+.pr .repo{font-family:var(--mono);font-size:12.5px;color:var(--cyan);white-space:nowrap;padding-top:2px}
+.pr .title{font-weight:600;line-height:1.45}
+.pr .meta{color:var(--dim);font-family:var(--mono);font-size:12px;margin-top:5px}
+.pr .age{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap;
+  border:1px dashed var(--line2);border-radius:999px;padding:4px 10px}
+.g-changes-requested .pr{border-left-color:var(--bad)} .g-changes-requested h2{color:var(--bad)} .g-changes-requested .count{background:var(--bad)}
+.g-ready .pr{border-left-color:var(--green)} .g-ready h2{color:var(--green)} .g-ready .count{background:var(--green)}
+.g-stale .pr{border-left-color:var(--warn)} .g-stale h2{color:var(--warn)} .g-stale .count{background:var(--warn)}
+.g-no-response .pr{border-left-color:var(--orange)} .g-no-response h2{color:var(--orange)} .g-no-response .count{background:var(--orange)}
+.g-waiting .pr{border-left-color:var(--cyan)} .g-waiting h2{color:var(--cyan)} .g-waiting .count{background:var(--cyan)}
+.g-draft .pr{border-left-color:var(--violet)} .g-draft h2{color:#b7a6ff} .g-draft .count{background:var(--violet);color:#fff}
+.empty{border:1px dashed var(--line2);border-radius:14px;padding:26px;text-align:center;color:var(--muted);font-family:var(--mono);font-size:14px;margin-top:30px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
+.btn{font-family:var(--mono);font-size:13px;border:1px solid var(--line2);color:var(--text);
+  background:var(--panel);border-radius:999px;padding:11px 18px;cursor:pointer;text-decoration:none}
+.btn:hover{border-color:var(--green);color:var(--green)}
+.note{margin-top:44px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px 26px}
+.note h2{font-family:var(--mono);font-size:17px;margin:0 0 12px;color:var(--green)}
+.note p{color:var(--muted);line-height:1.7;margin:8px 0;font-size:15px}
+.note code{font-family:var(--mono);background:#020805;border:1px solid var(--line);border-radius:6px;padding:2px 7px;color:var(--cyan);font-size:13px}
+pre.cli{background:#020805;border:1px solid var(--line);border-radius:12px;padding:16px;overflow-x:auto;
+  font-family:var(--mono);font-size:13.5px;line-height:1.8;color:var(--muted)}
+footer{margin-top:54px;border-top:1px dashed var(--line);padding-top:22px;color:var(--dim);
+  font-family:var(--mono);font-size:13px;line-height:1.9}
+footer b{color:var(--muted)}
+@media(max-width:860px){
+  .hero{grid-template-columns:1fr;padding-top:28px}
+  .term{transform:none}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .cmdline{flex-wrap:wrap}
+  .cmdline input{flex-basis:60%}
+  .run{flex:1}
+  .pr{flex-wrap:wrap}
+  .pr .age{margin-left:0}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <a class="brand" href="./">
+    <img src="favicon.svg" alt="PR Tracker logo">
+    <span><b>PR<span>Tracker</span>_</b><small>github pull request radar</small></span>
+  </a>
+  <nav>
+    <a href="https://github.com/solohackerzorg/pr-tracker" target="_blank" rel="noopener">github repo</a>
+    <a href="https://solohackerzorg.github.io/netdoctor/" target="_blank" rel="noopener">netdoctor</a>
+    <div class="lang" role="group" aria-label="Language">
+      <button id="lang-en" class="on" type="button">EN</button>
+      <button id="lang-ur" type="button">Roman Urdu</button>
+    </div>
+  </nav>
+</header>
+
+<section class="hero">
+  <div>
+    <div class="kicker" data-i="kicker">// open source contributor radar</div>
+    <h1 data-i="h1">Ten PRs open. <span class="hl">One needs you today.</span></h1>
+    <p class="lede" data-i="lede">Type a GitHub username. PR Tracker pulls every open pull request that person has across public repos and sorts them by what needs action first, so the one with changes requested never hides under the quiet ones.</p>
+    <span class="sticker" data-i="sticker">built in Islamabad · free &amp; open source</span>
+  </div>
+  <div class="term">
+    <div class="term-bar">
+      <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+      <span class="term-title">muhammad@astriv: ~/pr-tracker</span>
+      <span class="live"><i></i>LIVE</span>
+    </div>
+    <div class="term-body">
+      <div class="prompt"><b>muhammad@astriv</b>:~/pr-tracker$ who needs attention first</div>
+      <form class="cmdline" id="form">
+        <span class="dollar">$</span><span class="cmd">pr-tracker</span>
+        <input id="user" type="text" placeholder="github-username" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="GitHub username">
+        <button class="run" id="run" type="submit">RUN &#9656;</button>
+      </form>
+      <div class="chips">
+        <button class="chip" type="button" data-user="solohackerzorg">try: solohackerzorg</button>
+        <button class="chip" type="button" data-user="torvalds">torvalds</button>
+        <button class="chip" type="button" data-user="gaearon">gaearon</button>
+      </div>
+      <div class="log" id="log"><span class="dim" data-i="idle">waiting for a username</span> <span class="cursor"></span></div>
+    </div>
+  </div>
+</section>
+
+<div id="results"></div>
+
+<section class="note">
+  <h2 data-i="honest_h">[ honest limits of the browser version ]</h2>
+  <p data-i="honest1">This page talks to the public GitHub API from your browser, no token and no server in between. GitHub allows about 60 unauthenticated requests per hour from one IP, so review status is checked for up to 15 pull requests per scan. The rest are grouped by draft state, age and comments.</p>
+  <p data-i="honest2">Failing CI checks are not shown here because the browser API cannot read the check rollup without a token. The CLI version reads review decision and failing checks for every PR, and prints JSON for scripts.</p>
+  <pre class="cli">git clone https://github.com/solohackerzorg/pr-tracker.git
+cd pr-tracker
+pip install .
+export GITHUB_TOKEN="your-token"
+pr-tracker solohackerzorg
+pr-tracker solohackerzorg --status stale</pre>
+</section>
+
+<footer>
+  <div>$ whoami</div>
+  <div><b>Muhammad Naseer</b> · ASTRIV · Islamabad · <a href="https://github.com/solohackerzorg" target="_blank" rel="noopener">github.com/solohackerzorg</a></div>
+  <div data-i="foot">PR Tracker is open source under the MIT license. Data comes live from api.github.com, nothing is stored.</div>
+</footer>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const ORDER = ["changes-requested","ready","stale","no-response","waiting","draft"];
+const REVIEW_LIMIT = 15;
+
+const STR = {
+  en: {
+    kicker:"// open source contributor radar",
+    h1:'Ten PRs open. <span class="hl">One needs you today.</span>',
+    lede:"Type a GitHub username. PR Tracker pulls every open pull request that person has across public repos and sorts them by what needs action first, so the one with changes requested never hides under the quiet ones.",
+    sticker:"built in Islamabad · free & open source",
+    idle:"waiting for a username",
+    honest_h:"[ honest limits of the browser version ]",
+    honest1:"This page talks to the public GitHub API from your browser, no token and no server in between. GitHub allows about 60 unauthenticated requests per hour from one IP, so review status is checked for up to 15 pull requests per scan. The rest are grouped by draft state, age and comments.",
+    honest2:"Failing CI checks are not shown here because the browser API cannot read the check rollup without a token. The CLI version reads review decision and failing checks for every PR, and prints JSON for scripts.",
+    foot:"PR Tracker is open source under the MIT license. Data comes live from api.github.com, nothing is stored.",
+    scanning:u=>`scanning open PRs by <b>${u}</b> across github...`,
+    found:n=>`found ${n} open pull request${n===1?"":"s"}`,
+    reviews:n=>`checking review status on ${n} of them...`,
+    done:"done. grouped by what needs action first.",
+    none:u=>`no open pull requests found for ${u}. either everything merged, or nothing is open right now.`,
+    baduser:"that username does not look right. letters, numbers and hyphens only.",
+    notfound:u=>`github has no user called ${u}, or the search came back empty.`,
+    ratelimit:"github rate limit hit for this IP. wait a bit and try again, or use the CLI with a token.",
+    failed:"could not reach the github api. check your connection and try again.",
+    total:"open PRs", hot:"need action", ready:"approved", stale:"stale 7d+",
+    copy:"copy summary", copied:"copied to clipboard",
+    comments:n=>`${n} comment${n===1?"":"s"}`,
+    updated:d=>d===0?"updated today":`updated ${d}d ago`,
+    groups:{
+      "changes-requested":["changes requested","a reviewer asked for changes. this one is on you."],
+      "ready":["approved, ready","approved in review. waiting on a maintainer to merge."],
+      "stale":["stale","no update for 7 days or more. a polite follow up may help."],
+      "no-response":["no response","zero comments and quiet for 3 days or more."],
+      "waiting":["waiting","recently active, waiting on reviewers."],
+      "draft":["drafts","not ready for review yet, kept out of the way."]
+    }
+  },
+  ur: {
+    kicker:"// open source contributor radar",
+    h1:'Das PRs open hain. <span class="hl">Ek ko aaj tum chahiye ho.</span>',
+    lede:"GitHub username likho. PR Tracker us banday ki saari open pull requests public repos se nikaal kar action priority ke hisab se laga deta hai, taake changes requested wali PR khamosh walon ke neeche chhup na jaye.",
+    sticker:"Islamabad me bana · free aur open source",
+    idle:"username ka wait ho raha hai",
+    honest_h:"[ browser version ki imaandar limits ]",
+    honest1:"Ye page tumhare browser se seedha public GitHub API se baat karta hai, na token na darmiyan me server. GitHub ek IP se takreeban 60 requests per hour deta hai, is lie har scan me 15 pull requests tak review status check hota hai. Baaki draft, umar aur comments ke hisab se group hoti hain.",
+    honest2:"Failing CI checks yahan nahi dikhte kyun ke browser API token ke baghair check rollup nahi parh sakti. CLI version har PR ka review decision aur failing checks parhta hai, aur scripts ke lie JSON bhi deta hai.",
+    foot:"PR Tracker MIT license ke tehat open source hai. Data live api.github.com se ata hai, kuch store nahi hota.",
+    scanning:u=>`<b>${u}</b> ki open PRs github par dhoondh raha hu...`,
+    found:n=>`${n} open pull request${n===1?"":"s"} mil gayin`,
+    reviews:n=>`un me se ${n} ka review status check kar raha hu...`,
+    done:"ho gaya. jo pehle action mangti hai wo sab se upar hai.",
+    none:u=>`${u} ki koi open pull request nahi mili. ya sab merge ho gayi hain, ya abhi kuch open nahi.`,
+    baduser:"ye username theek nahi lag raha. sirf letters, numbers aur hyphen.",
+    notfound:u=>`github par ${u} naam ka user nahi mila, ya search khaali ayi.`,
+    ratelimit:"is IP par github rate limit lag gayi hai. thora ruk kar phir try karo, ya CLI token ke saath chalao.",
+    failed:"github api tak nahi pohanch saka. connection check karke phir try karo.",
+    total:"open PRs", hot:"action chahiye", ready:"approved", stale:"stale 7d+",
+    copy:"summary copy karo", copied:"clipboard par copy ho gaya",
+    comments:n=>`${n} comment${n===1?"":"s"}`,
+    updated:d=>d===0?"aaj update hui":`${d} din pehle update hui`,
+    groups:{
+      "changes-requested":["changes requested","reviewer ne changes mange hain. ye wali tum par hai."],
+      "ready":["approved, ready","review me approve ho gayi hai. maintainer ke merge ka wait hai."],
+      "stale":["stale","7 din ya zyada se koi update nahi. polite follow up kaam kar sakta hai."],
+      "no-response":["no response","zero comments aur 3 din se zyada khamoshi."],
+      "waiting":["waiting","haal hi me active hai, reviewers ka wait ho raha hai."],
+      "draft":["drafts","abhi review ke lie tayyar nahi, alag rakhi hain."]
+    }
+  }
+};
+let lang = "en";
+let lastResult = null;
+
+function setLang(l){
+  lang = l;
+  $("lang-en").classList.toggle("on", l === "en");
+  $("lang-ur").classList.toggle("on", l === "ur");
+  document.querySelectorAll("[data-i]").forEach(el => {
+    const v = STR[l][el.dataset.i];
+    if (typeof v === "string") el.innerHTML = v;
+  });
+  if (lastResult) render(lastResult.user, lastResult.prs);
+}
+$("lang-en").onclick = () => setLang("en");
+$("lang-ur").onclick = () => setLang("ur");
+
+function esc(s){
+  return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function log(html){ $("log").innerHTML = html; }
+function ageDays(iso){
+  return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000));
+}
+function classify(pr){
+  if (pr.draft) return "draft";
+  if (pr.review === "CHANGES_REQUESTED") return "changes-requested";
+  if (pr.review === "APPROVED") return "ready";
+  if (pr.age >= 7) return "stale";
+  if (pr.comments === 0 && pr.age >= 3) return "no-response";
+  return "waiting";
+}
+
+async function gh(path){
+  const r = await fetch("https://api.github.com" + path, {
+    headers: { "Accept": "application/vnd.github+json" }
+  });
+  if (r.status === 403 || r.status === 429) throw new Error("ratelimit");
+  if (r.status === 422) throw new Error("notfound");
+  if (!r.ok) throw new Error("failed");
+  return r.json();
+}
+
+async function scan(user){
+  const t = STR[lang];
+  log(`<span class="spin"></span>${t.scanning(esc(user))}`);
+  $("results").innerHTML = "";
+  const q = encodeURIComponent(`is:pr is:open author:${user}`);
+  const data = await gh(`/search/issues?q=${q}&per_page=100&sort=updated&order=desc`);
+  const prs = (data.items || []).map(it => ({
+    repo: it.repository_url.split("/repos/")[1] || "",
+    number: it.number,
+    title: it.title,
+    url: it.html_url,
+    draft: !!it.draft,
+    comments: it.comments || 0,
+    age: ageDays(it.updated_at),
+    review: null
+  }));
+  log(`<span class="ok">[ok]</span> ${t.found(prs.length)}`);
+  if (!prs.length){ lastResult = {user, prs}; render(user, prs); return; }
+
+  const toCheck = prs.filter(p => !p.draft).slice(0, REVIEW_LIMIT);
+  if (toCheck.length){
+    log(`<span class="spin"></span>${t.reviews(toCheck.length)}`);
+    await Promise.all(toCheck.map(async p => {
+      try {
+        const reviews = await gh(`/repos/${p.repo}/pulls/${p.number}/reviews?per_page=100`);
+        const latest = {};
+        for (const rv of reviews){
+          if (rv.user && (rv.state === "APPROVED" || rv.state === "CHANGES_REQUESTED"))
+            latest[rv.user.login] = rv.state;
+        }
+        const states = Object.values(latest);
+        if (states.includes("CHANGES_REQUESTED")) p.review = "CHANGES_REQUESTED";
+        else if (states.includes("APPROVED")) p.review = "APPROVED";
+      } catch(e){ /* review status stays unknown, grouping falls back to age and comments */ }
+    }));
+  }
+  prs.forEach(p => p.status = classify(p));
+  prs.sort((a,b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || b.age - a.age);
+  lastResult = {user, prs};
+  log(`<span class="ok">[done]</span> ${t.done}`);
+  render(user, prs);
+}
+
+function render(user, prs){
+  const t = STR[lang];
+  const box = $("results");
+  if (!prs.length){
+    box.innerHTML = `<div class="empty">${esc(t.none(user))}</div>`;
+    return;
+  }
+  const count = s => prs.filter(p => p.status === s).length;
+  let html = `<div class="stats">
+    <div class="stat total"><b>${prs.length}</b><span>${t.total}</span></div>
+    <div class="stat hot"><b>${count("changes-requested")}</b><span>${t.hot}</span></div>
+    <div class="stat ready"><b>${count("ready")}</b><span>${t.ready}</span></div>
+    <div class="stat stale"><b>${count("stale") + count("no-response")}</b><span>${t.stale}</span></div>
+  </div>`;
+  for (const status of ORDER){
+    const group = prs.filter(p => p.status === status);
+    if (!group.length) continue;
+    const [title, desc] = t.groups[status];
+    html += `<section class="group g-${status}">
+      <div class="group-head"><h2>[ ${esc(title)} ]</h2><span class="count">${group.length}</span><p>${esc(desc)}</p></div>`;
+    for (const p of group){
+      html += `<a class="pr" href="${esc(p.url)}" target="_blank" rel="noopener">
+        <span class="repo">${esc(p.repo)}#${p.number}</span>
+        <span><span class="title">${esc(p.title)}</span>
+        <span class="meta" style="display:block">${esc(t.updated(p.age))} · ${esc(t.comments(p.comments))}</span></span>
+        <span class="age">${p.age}d</span>
+      </a>`;
+    }
+    html += `</section>`;
+  }
+  html += `<div class="actions">
+    <button class="btn" type="button" id="copy">${esc(t.copy)}</button>
+    <a class="btn" href="https://github.com/solohackerzorg/pr-tracker" target="_blank" rel="noopener">star on github</a>
+  </div>`;
+  box.innerHTML = html;
+  $("copy").onclick = async () => {
+    const lines = [`PR Tracker: ${prs.length} open PRs for ${user}`];
+    for (const status of ORDER){
+      const group = prs.filter(p => p.status === status);
+      if (group.length) lines.push(`${t.groups[status][0]}: ${group.length}`);
+    }
+    lines.push("https://solohackerzorg.github.io/pr-tracker/");
+    try { await navigator.clipboard.writeText(lines.join("\n")); $("copy").textContent = t.copied; }
+    catch(e){ $("copy").textContent = lines.join(" · "); }
+  };
+}
+
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const user = $("user").value.trim().replace(/^@/, "");
+  const t = STR[lang];
+  if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(user)){
+    log(`<span class="bad">[x]</span> ${t.baduser}`);
+    return;
+  }
+  $("run").disabled = true;
+  try { await scan(user); }
+  catch(err){
+    if (err.message === "ratelimit") log(`<span class="warn">[!]</span> ${t.ratelimit}`);
+    else if (err.message === "notfound") log(`<span class="bad">[x]</span> ${t.notfound(esc(user))}`);
+    else log(`<span class="bad">[x]</span> ${t.failed}`);
+  } finally { $("run").disabled = false; }
+});
+document.querySelectorAll(".chip").forEach(c => c.onclick = () => {
+  $("user").value = c.dataset.user;
+  $("form").requestSubmit();
+});
+const preset = new URLSearchParams(location.search).get("user");
+if (preset){ $("user").value = preset; $("form").requestSubmit(); }
+</script>
+</body>
+</html>

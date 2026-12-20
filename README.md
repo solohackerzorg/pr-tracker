@@ -1,4 +1,10 @@
+<p align="center">
+  <img src="docs/logo.svg" alt="PR Tracker logo" width="640">
+</p>
+
 # PR Tracker: GitHub Pull Request Tracker CLI for Open Source Contributors
+
+**Live demo: [solohackerzorg.github.io/pr-tracker](https://solohackerzorg.github.io/pr-tracker/)** — type any GitHub username and see their open pull requests grouped by action priority, right in the browser. No token needed for the web version, with English and Roman Urdu explanations. The CLI below adds review decision and failing checks for every PR.
 
 [![Tests](https://github.com/solohackerzorg/pr-tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/solohackerzorg/pr-tracker/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -143,7 +149,9 @@ Yes. Pass any GitHub username and it tracks that person's open pull requests. Th
 
 ### Is a GitHub token required?
 
-Yes. The GitHub GraphQL API requires authentication. A fine grained token with read access to public repositories is enough. PR Tracker never asks for write access and never modifies your pull requests.
+For the CLI, yes. The GitHub GraphQL API requires authentication. A fine grained token with read access to public repositories is enough. PR Tracker never asks for write access and never modifies your pull requests.
+
+The [live web demo](https://solohackerzorg.github.io/pr-tracker/) needs no token. It uses the public GitHub REST API from your browser, checks review status for up to 15 pull requests per scan because of unauthenticated rate limits, and does not show failing CI checks. Use the CLI for the full picture.
 
 ### Can I use the output in scripts or dashboards?
 
