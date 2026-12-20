@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PR Tracker — Which pull request needs you first | GitHub PR dashboard</title>
+<title>PR Tracker: Which pull request needs you first | GitHub PR dashboard</title>
 <meta name="description" content="Free GitHub pull request tracker by Muhammad Naseer. Enter a username and see every open PR grouped by action priority: changes requested, approved, stale, no response, waiting and drafts. English and Roman Urdu.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<meta property="og:title" content="PR Tracker — which pull request needs you first">
+<meta property="og:title" content="PR Tracker: which pull request needs you first">
 <meta property="og:description" content="Every open GitHub PR for a username, grouped by what needs action first. No token needed in the browser. By Muhammad Naseer.">
 <meta property="og:image" content="https://solohackerzorg.github.io/pr-tracker/logo.svg">
 <style>
@@ -87,11 +87,11 @@ h1 .hl{color:var(--green);text-shadow:0 0 26px rgba(0,255,157,.45)}
   border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:8px}
 @keyframes sp{to{transform:rotate(360deg)}}
 .cursor{display:inline-block;width:9px;height:17px;background:var(--green);vertical-align:-3px;animation:pulse 1s steps(1) infinite}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:36px 0 6px}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin:36px 0 6px}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
 .stat b{font-family:var(--mono);font-size:30px;display:block}
 .stat span{color:var(--dim);font-family:var(--mono);font-size:11.5px;text-transform:uppercase;letter-spacing:1px}
-.stat.hot b{color:var(--bad)} .stat.ready b{color:var(--green)} .stat.stale b{color:var(--warn)} .stat.total b{color:var(--cyan)}
+.stat.hot b{color:var(--bad)} .stat.ready b{color:var(--green)} .stat.stale b{color:var(--warn)} .stat.total b{color:var(--cyan)} .stat.merged b{color:#b7a6ff}
 .group{margin-top:30px}
 .group-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .group-head h2{font-family:var(--mono);font-size:18px;margin:0}
@@ -112,6 +112,7 @@ h1 .hl{color:var(--green);text-shadow:0 0 26px rgba(0,255,157,.45)}
 .g-no-response .pr{border-left-color:var(--orange)} .g-no-response h2{color:var(--orange)} .g-no-response .count{background:var(--orange)}
 .g-waiting .pr{border-left-color:var(--cyan)} .g-waiting h2{color:var(--cyan)} .g-waiting .count{background:var(--cyan)}
 .g-draft .pr{border-left-color:var(--violet)} .g-draft h2{color:#b7a6ff} .g-draft .count{background:var(--violet);color:#fff}
+.g-merged .pr{border-left-color:#b7a6ff} .g-merged h2{color:#b7a6ff} .g-merged .count{background:#b7a6ff}
 .empty{border:1px dashed var(--line2);border-radius:14px;padding:26px;text-align:center;color:var(--muted);font-family:var(--mono);font-size:14px;margin-top:30px}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
 .btn{font-family:var(--mono);font-size:13px;border:1px solid var(--line2);color:var(--text);
@@ -160,7 +161,6 @@ footer b{color:var(--muted)}
     <div class="kicker" data-i="kicker">// open source contributor radar</div>
     <h1 data-i="h1">Ten PRs open. <span class="hl">One needs you today.</span></h1>
     <p class="lede" data-i="lede">Type a GitHub username. PR Tracker pulls every open pull request that person has across public repos and sorts them by what needs action first, so the one with changes requested never hides under the quiet ones.</p>
-    <span class="sticker" data-i="sticker">built in Islamabad · free &amp; open source</span>
   </div>
   <div class="term">
     <div class="term-bar">
@@ -201,7 +201,7 @@ pr-tracker solohackerzorg --status stale</pre>
 
 <footer>
   <div>$ whoami</div>
-  <div><b>Muhammad Naseer</b> · ASTRIV · Islamabad · <a href="https://github.com/solohackerzorg" target="_blank" rel="noopener">github.com/solohackerzorg</a></div>
+  <div><b>Muhammad Naseer</b> · ASTRIV · <a href="https://github.com/solohackerzorg" target="_blank" rel="noopener">github.com/solohackerzorg</a></div>
   <div data-i="foot">PR Tracker is open source under the MIT license. Data comes live from api.github.com, nothing is stored.</div>
 </footer>
 </div>
@@ -216,7 +216,6 @@ const STR = {
     kicker:"// open source contributor radar",
     h1:'Ten PRs open. <span class="hl">One needs you today.</span>',
     lede:"Type a GitHub username. PR Tracker pulls every open pull request that person has across public repos and sorts them by what needs action first, so the one with changes requested never hides under the quiet ones.",
-    sticker:"built in Islamabad · free & open source",
     idle:"waiting for a username",
     honest_h:"[ honest limits of the browser version ]",
     honest1:"This page talks to the public GitHub API from your browser, no token and no server in between. GitHub allows about 60 unauthenticated requests per hour from one IP, so review status is checked for up to 15 pull requests per scan. The rest are grouped by draft state, age and comments.",
@@ -231,7 +230,8 @@ const STR = {
     notfound:u=>`github has no user called ${u}, or the search came back empty.`,
     ratelimit:"github rate limit hit for this IP. wait a bit and try again, or use the CLI with a token.",
     failed:"could not reach the github api. check your connection and try again.",
-    total:"open PRs", hot:"need action", ready:"approved", stale:"stale 7d+",
+    total:"open PRs", hot:"need action", ready:"approved", stale:"stale 7d+", merged:"merged PRs",
+    merged_h:"recently merged", merged_desc:"the ones that landed. latest first.", merged_on:d=>`merged ${d}`,
     copy:"copy summary", copied:"copied to clipboard",
     comments:n=>`${n} comment${n===1?"":"s"}`,
     updated:d=>d===0?"updated today":`updated ${d}d ago`,
@@ -248,7 +248,6 @@ const STR = {
     kicker:"// open source contributor radar",
     h1:'Das PRs open hain. <span class="hl">Ek ko aaj tum chahiye ho.</span>',
     lede:"GitHub username likho. PR Tracker us banday ki saari open pull requests public repos se nikaal kar action priority ke hisab se laga deta hai, taake changes requested wali PR khamosh walon ke neeche chhup na jaye.",
-    sticker:"Islamabad me bana · free aur open source",
     idle:"username ka wait ho raha hai",
     honest_h:"[ browser version ki imaandar limits ]",
     honest1:"Ye page tumhare browser se seedha public GitHub API se baat karta hai, na token na darmiyan me server. GitHub ek IP se takreeban 60 requests per hour deta hai, is lie har scan me 15 pull requests tak review status check hota hai. Baaki draft, umar aur comments ke hisab se group hoti hain.",
@@ -263,7 +262,8 @@ const STR = {
     notfound:u=>`github par ${u} naam ka user nahi mila, ya search khaali ayi.`,
     ratelimit:"is IP par github rate limit lag gayi hai. thora ruk kar phir try karo, ya CLI token ke saath chalao.",
     failed:"github api tak nahi pohanch saka. connection check karke phir try karo.",
-    total:"open PRs", hot:"action chahiye", ready:"approved", stale:"stale 7d+",
+    total:"open PRs", hot:"action chahiye", ready:"approved", stale:"stale 7d+", merged:"merged PRs",
+    merged_h:"haal me merged", merged_desc:"jo land ho gayin. latest sab se upar.", merged_on:d=>`${d} ko merged hui`,
     copy:"summary copy karo", copied:"clipboard par copy ho gaya",
     comments:n=>`${n} comment${n===1?"":"s"}`,
     updated:d=>d===0?"aaj update hui":`${d} din pehle update hui`,
@@ -288,7 +288,7 @@ function setLang(l){
     const v = STR[l][el.dataset.i];
     if (typeof v === "string") el.innerHTML = v;
   });
-  if (lastResult) render(lastResult.user, lastResult.prs);
+  if (lastResult) render(lastResult.user, lastResult.prs, lastResult.merged);
 }
 $("lang-en").onclick = () => setLang("en");
 $("lang-ur").onclick = () => setLang("ur");
@@ -336,7 +336,18 @@ async function scan(user){
     review: null
   }));
   log(`<span class="ok">[ok]</span> ${t.found(prs.length)}`);
-  if (!prs.length){ lastResult = {user, prs}; render(user, prs); return; }
+  let merged = {total:0, items:[]};
+  try {
+    const mq = encodeURIComponent(`is:pr is:merged author:${user}`);
+    const mdata = await gh(`/search/issues?q=${mq}&per_page=10&sort=updated&order=desc`);
+    merged = { total: mdata.total_count || 0, items: (mdata.items || []).map(it => ({
+      repo: it.repository_url.split("/repos/")[1] || "",
+      number: it.number, title: it.title, url: it.html_url,
+      comments: it.comments || 0,
+      mergedDate: it.closed_at ? it.closed_at.slice(0,10) : ""
+    }))};
+  } catch(e){ /* merged section simply stays empty if the api refuses */ }
+  if (!prs.length){ lastResult = {user, prs, merged}; render(user, prs, merged); return; }
 
   const toCheck = prs.filter(p => !p.draft).slice(0, REVIEW_LIMIT);
   if (toCheck.length){
@@ -357,15 +368,16 @@ async function scan(user){
   }
   prs.forEach(p => p.status = classify(p));
   prs.sort((a,b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || b.age - a.age);
-  lastResult = {user, prs};
+  lastResult = {user, prs, merged};
   log(`<span class="ok">[done]</span> ${t.done}`);
-  render(user, prs);
+  render(user, prs, merged);
 }
 
-function render(user, prs){
+function render(user, prs, merged){
+  merged = merged || {total:0, items:[]};
   const t = STR[lang];
   const box = $("results");
-  if (!prs.length){
+  if (!prs.length && !merged.total){
     box.innerHTML = `<div class="empty">${esc(t.none(user))}</div>`;
     return;
   }
@@ -375,6 +387,7 @@ function render(user, prs){
     <div class="stat hot"><b>${count("changes-requested")}</b><span>${t.hot}</span></div>
     <div class="stat ready"><b>${count("ready")}</b><span>${t.ready}</span></div>
     <div class="stat stale"><b>${count("stale") + count("no-response")}</b><span>${t.stale}</span></div>
+    <div class="stat merged"><b>${merged.total}</b><span>${t.merged}</span></div>
   </div>`;
   for (const status of ORDER){
     const group = prs.filter(p => p.status === status);
@@ -392,13 +405,26 @@ function render(user, prs){
     }
     html += `</section>`;
   }
+  if (merged.items.length){
+    html += `<section class="group g-merged">
+      <div class="group-head"><h2>[ ${esc(t.merged_h)} ]</h2><span class="count">${merged.total}</span><p>${esc(t.merged_desc)}</p></div>`;
+    for (const p of merged.items){
+      html += `<a class="pr" href="${esc(p.url)}" target="_blank" rel="noopener">
+        <span class="repo">${esc(p.repo)}#${p.number}</span>
+        <span><span class="title">${esc(p.title)}</span>
+        <span class="meta" style="display:block">${esc(t.merged_on(p.mergedDate))} · ${esc(t.comments(p.comments))}</span></span>
+        <span class="age">merged</span>
+      </a>`;
+    }
+    html += `</section>`;
+  }
   html += `<div class="actions">
     <button class="btn" type="button" id="copy">${esc(t.copy)}</button>
     <a class="btn" href="https://github.com/solohackerzorg/pr-tracker" target="_blank" rel="noopener">star on github</a>
   </div>`;
   box.innerHTML = html;
   $("copy").onclick = async () => {
-    const lines = [`PR Tracker: ${prs.length} open PRs for ${user}`];
+    const lines = [`PR Tracker: ${prs.length} open PRs, ${merged.total} merged for ${user}`];
     for (const status of ORDER){
       const group = prs.filter(p => p.status === status);
       if (group.length) lines.push(`${t.groups[status][0]}: ${group.length}`);
