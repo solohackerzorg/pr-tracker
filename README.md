@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo.svg" alt="PR Tracker logo" width="640">
+  <img src="docs/logo.svg" alt="PR Tracker logo, branch lines merging into one tracked point with radar ticks" width="640">
 </p>
 
 # PR Tracker: GitHub Pull Request Tracker CLI for Open Source Contributors
@@ -175,6 +175,14 @@ Contributions are welcome. Bug reports, feature requests, and pull requests that
 - Markdown report export for weekly contributor updates
 - GitHub Actions scheduled report
 - Configurable stale and no response thresholds
+
+## Related open source tools
+
+More free, open source tools by [Muhammad Naseer](https://github.com/solohackerzorg):
+
+- [LeakLynx secrets scanner](https://github.com/solohackerzorg/leaklynx): open source scanner for finding leaked secrets.
+- [OrphanDNS subdomain takeover checker](https://github.com/solohackerzorg/orphandns): open source checker for dangling DNS records that can lead to subdomain takeover.
+- [NetDoctor domain health checker](https://github.com/solohackerzorg/netdoctor): checks DNS, email security, TLS and security headers in one command, with category scores and copy-paste fixes.
 
 ## License
 
