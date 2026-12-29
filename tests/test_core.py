@@ -16,3 +16,13 @@ def test_sort_and_summary():
     prs=[make(8),make(review_decision="CHANGES_REQUESTED")]
     assert sort_prs(prs)[0].status=="changes-requested"
     assert summary(prs)=={"stale":1,"changes-requested":1}
+
+def test_approved_with_pending_checks_is_not_ready():
+    assert make(review_decision="APPROVED", checks="PENDING").status == "waiting"
+    assert make(review_decision="APPROVED", checks="SUCCESS").status == "ready"
+    assert make(review_decision="APPROVED").status == "ready"
+
+def test_naive_datetime_does_not_crash():
+    from datetime import datetime as _dt
+    pr = PullRequest("a/b", 1, "Fix", "https://example.com", _dt.now())
+    assert pr.age_days == 0

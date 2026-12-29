@@ -4,7 +4,7 @@
 
 # PR Tracker: GitHub Pull Request Tracker CLI for Open Source Contributors
 
-**Live demo: [solohackerzorg.github.io/pr-tracker](https://solohackerzorg.github.io/pr-tracker/)** — type any GitHub username and see their open pull requests grouped by action priority, right in the browser. No token needed for the web version, with English and Roman Urdu explanations. The CLI below adds review decision and failing checks for every PR.
+**Live demo: [solohackerzorg.github.io/pr-tracker](https://solohackerzorg.github.io/pr-tracker/)** — type any GitHub username and see their open pull requests grouped by action priority, right in the browser. No token needed for the web version. The CLI below adds review decision and failing checks for every PR.
 
 [![Tests](https://github.com/solohackerzorg/pr-tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/solohackerzorg/pr-tracker/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -46,7 +46,7 @@ PR Tracker assigns exactly one status to every open pull request, checked in thi
 | --- | --- | --- |
 | 1 | `changes-requested` | A reviewer requested changes. This needs your action first. |
 | 2 | `checks-failing` | The latest commit has failing or errored status checks. |
-| 3 | `ready` | The pull request is approved and looks ready to merge. |
+| 3 | `ready` | The pull request is approved, checks are not still running, and it looks ready to merge. |
 | 4 | `stale` | No update for seven days or more. |
 | 5 | `no-response` | Zero comments and no update for three days or more. |
 | 6 | `waiting` | Open and recently active, waiting on reviewers. |
@@ -121,7 +121,7 @@ The number in brackets is how many days have passed since the pull request was l
 
 ## How it works
 
-PR Tracker sends one search query to the GitHub GraphQL API for open pull requests by the given author. For each pull request it reads the repository, number, title, URL, draft state, last update time, comment count, review decision, and the status check rollup of the latest commit. It then classifies each pull request into one action status and sorts the list so the pull requests that need you most come first. Up to 100 open pull requests are returned per run.
+PR Tracker searches the GitHub GraphQL API for open pull requests by the given author, paging through every result. For each pull request it reads the repository, number, title, URL, draft state, last update time, comment count, review decision, and the status check rollup of the latest commit. It then classifies each pull request into one action status and sorts the list so the pull requests that need you most come first. All open pull requests are returned (GitHub search itself caps at 1,000 results).
 
 Your token is only read from the `GITHUB_TOKEN` environment variable and is only sent to `api.github.com`. Nothing is stored, tracked, or sent anywhere else.
 
@@ -155,7 +155,7 @@ The [live web demo](https://solohackerzorg.github.io/pr-tracker/) needs no token
 
 ### Can I use the output in scripts or dashboards?
 
-Yes. Add `--json` to get machine readable output with repository, number, title, URL, status, age in days, and comment count for every pull request.
+Yes. Add `--json` to get machine readable output with repository, number, title, URL, status, age in days, comment count, draft state, review decision, and check state for every pull request.
 
 ## Development
 

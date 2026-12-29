@@ -16,7 +16,10 @@ class PullRequest:
 
     @property
     def age_days(self) -> int:
-        return max(0, (datetime.now(timezone.utc) - self.updated_at).days)
+        updated = self.updated_at
+        if updated.tzinfo is None:
+            updated = updated.replace(tzinfo=timezone.utc)
+        return max(0, (datetime.now(timezone.utc) - updated).days)
 
     @property
     def status(self) -> str:
@@ -26,7 +29,9 @@ class PullRequest:
             return "changes-requested"
         if self.checks in {"FAILURE", "ERROR"}:
             return "checks-failing"
-        if self.review_decision == "APPROVED":
+        if self.review_decision == "APPROVED" and \
+                self.checks not in {"PENDING", "EXPECTED"}:
+            # Approved but CI still running is not ready to merge yet.
             return "ready"
         if self.age_days >= 7:
             return "stale"
