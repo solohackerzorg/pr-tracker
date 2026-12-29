@@ -49,3 +49,7 @@ pr-tracker = "pr_tracker.cli:main"
 
 [tool.setuptools]
 packages = ["pr_tracker"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
