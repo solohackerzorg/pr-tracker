@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pr-tracker"
-version = "0.2.0"
-description = "GitHub pull request tracker CLI for open source contributors. Find stale, blocked, approved and ready pull requests across all repositories from the terminal."
+version = "1.0.0"
+description = "GitHub pull request tracker CLI for open source contributors. Pro dashboard: merge probability, maintainer response estimates, stale alerts, review queue, contributor stats, follow-up drafts and team view for stale, blocked, approved and ready pull requests across all repositories from the terminal."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

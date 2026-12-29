@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PR Tracker: Which pull request needs you first | GitHub PR dashboard</title>
+<title>PR Tracker Pro: Which pull request needs you first | GitHub PR dashboard</title>
 <meta name="description" content="Free GitHub pull request tracker by Muhammad Naseer. Enter a username and see every open PR grouped by action priority: changes requested, approved, stale, no response, waiting and drafts.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<meta property="og:title" content="PR Tracker: which pull request needs you first">
+<meta property="og:title" content="PR Tracker Pro: which pull request needs you first">
 <meta property="og:description" content="Every open GitHub PR for a username, grouped by what needs action first. No token needed in the browser. By Muhammad Naseer.">
-<meta property="og:image" content="https://solohackerzorg.github.io/pr-tracker/logo.svg">
+<meta property="og:image" content="https://solohackerzorg.github.io/pr-tracker/social-preview.png">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://solohackerzorg.github.io/pr-tracker/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="PR Tracker: which pull request needs you first">
+<meta name="twitter:title" content="PR Tracker Pro: which pull request needs you first">
 <meta name="twitter:description" content="Every open GitHub PR for a username, grouped by what needs action first. No token needed in the browser. By Muhammad Naseer.">
-<meta name="twitter:image" content="https://solohackerzorg.github.io/pr-tracker/logo.svg">
+<meta name="twitter:image" content="https://solohackerzorg.github.io/pr-tracker/social-preview.png">
 <link rel="canonical" href="https://solohackerzorg.github.io/pr-tracker/">
 <meta name="keywords" content="GitHub pull request tracker, stale pull request finder, open source contributor tool, pull request dashboard, GitHub CLI tool, code review tracker, failing checks finder, developer productivity">
 <meta name="robots" content="index, follow">
@@ -23,7 +23,7 @@
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
-  "name": "PR Tracker",
+  "name": "PR Tracker Pro",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows, macOS, Linux",
   "url": "https://solohackerzorg.github.io/pr-tracker/",
@@ -166,6 +166,24 @@ footer b{color:var(--muted)}
   .pr{flex-wrap:wrap}
   .pr .age{margin-left:0}
 }
+
+.pro{color:#02130b;background:var(--green);border-radius:6px;padding:1px 7px;font-size:12px;vertical-align:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin-top:26px}
+.panel h2{font-family:var(--mono);font-size:17px;margin:0 0 6px;color:var(--green)}
+.panel p{color:var(--dim);font-size:13.5px;margin:0 0 14px;line-height:1.6}
+table.team{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:13px}
+table.team th,table.team td{text-align:left;padding:9px 8px;border-bottom:1px dashed var(--line)}
+table.team th{color:var(--dim);font-weight:600;text-transform:uppercase;font-size:11px;letter-spacing:1px}
+.prob{display:flex;align-items:center;gap:9px;margin-top:9px;font-family:var(--mono);font-size:12px;color:var(--muted)}
+.bar{width:130px;height:8px;background:#020805;border:1px solid var(--line2);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--green))}
+.bar.low i{background:linear-gradient(90deg,var(--bad),var(--orange))}
+.alert{font-family:var(--mono);font-size:11px;border-radius:999px;padding:3px 9px;border:1px solid var(--warn);color:var(--warn);white-space:nowrap}
+.alert.critical{border-color:var(--bad);color:var(--bad)}
+.mini{font-family:var(--mono);font-size:12px;border:1px dashed var(--line2);background:transparent;color:var(--muted);border-radius:999px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+.mini:hover{color:var(--green);border-color:var(--green)}
+.pr-main{flex:1;min-width:220px}.pr-main a{color:var(--text);text-decoration:none}.pr-main a:hover{color:var(--green)}
+@media(max-width:700px){table.team{font-size:11.5px}.bar{width:90px}}
 </style>
 </head>
 <body>
@@ -173,7 +191,7 @@ footer b{color:var(--muted)}
 <header>
   <a class="brand" href="./">
     <img src="favicon.svg" alt="PR Tracker logo">
-    <span><b>PR<span>Tracker</span>_</b><small>github pull request radar</small></span>
+    <span><b>PR<span>Tracker</span>_</b> <span class="pro">PRO</span><small>github pull request radar</small></span>
   </a>
   <nav>
     <a href="https://github.com/solohackerzorg/pr-tracker" target="_blank" rel="noopener">github repo</a>
@@ -185,7 +203,7 @@ footer b{color:var(--muted)}
   <div>
     <div class="kicker" data-i="kicker">// open source contributor radar</div>
     <h1 data-i="h1">Ten PRs open. <span class="hl">One needs you today.</span></h1>
-    <p class="lede" data-i="lede">Type a GitHub username. PR Tracker pulls every open pull request that person has across public repos and sorts them by what needs action first, so the one with changes requested never hides under the quiet ones.</p>
+    <p class="lede" data-i="lede">Type one GitHub username, or several separated by commas for team view. PR Tracker Pro pulls every open pull request across public repos, sorts by what needs action first, and adds merge probability, maintainer response estimates, stale alerts, a review queue and follow-up drafts.</p>
   </div>
   <div class="term">
     <div class="term-bar">
@@ -197,13 +215,14 @@ footer b{color:var(--muted)}
       <div class="prompt"><b>muhammad@astriv</b>:~/pr-tracker$ who needs attention first</div>
       <form class="cmdline" id="form">
         <span class="dollar">$</span><span class="cmd">pr-tracker</span>
-        <input id="user" type="text" placeholder="github-username" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="GitHub username">
+        <input id="user" type="text" placeholder="username, or team: alice, bob" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="GitHub username">
         <button class="run" id="run" type="submit">RUN &#9656;</button>
       </form>
       <div class="chips">
         <button class="chip" type="button" data-user="solohackerzorg">try: solohackerzorg</button>
         <button class="chip" type="button" data-user="torvalds">torvalds</button>
         <button class="chip" type="button" data-user="gaearon">gaearon</button>
+        <button class="chip" type="button" data-user="solohackerzorg, torvalds">team view demo</button>
       </div>
       <div class="log" id="log"><span class="dim" data-i="idle">waiting for a username</span> <span class="cursor"></span></div>
     </div>
@@ -215,13 +234,14 @@ footer b{color:var(--muted)}
 <section class="note">
   <h2 data-i="honest_h">[ honest limits of the browser version ]</h2>
   <p data-i="honest1">This page talks to the public GitHub API from your browser, no token and no server in between. GitHub allows about 60 unauthenticated requests per hour from one IP, so review status is checked for up to 15 pull requests per scan. The rest are grouped by draft state, age and comments.</p>
-  <p data-i="honest2">Failing CI checks are not shown here because the browser API cannot read the check rollup without a token. The CLI version reads review decision and failing checks for every PR, and prints JSON for scripts.</p>
+  <p data-i="honest2">Merge probability is a heuristic from visible signals (review, quiet time, discussion), never a prediction or guarantee. Maintainer response estimates in the browser use first-review times from the checked sample and show the sample size; with no sample they honestly say unknown. Failing CI checks are not shown here because the browser API cannot read the check rollup without a token. The CLI reads checks, comments and reviews for every PR.</p>
   <pre class="cli">git clone https://github.com/solohackerzorg/pr-tracker.git
 cd pr-tracker
 pip install .
 export GITHUB_TOKEN="your-token"
 pr-tracker solohackerzorg
-pr-tracker solohackerzorg --status stale</pre>
+pr-tracker solohackerzorg --status stale
+pr-tracker alice bob --queue --follow-ups --stats</pre>
 </section>
 
 <footer>
@@ -235,217 +255,270 @@ pr-tracker solohackerzorg --status stale</pre>
 const $ = id => document.getElementById(id);
 const ORDER = ["changes-requested","ready","stale","no-response","waiting","draft"];
 const REVIEW_LIMIT = 15;
-
-const STR = {
-  en: {
-    kicker:"// open source contributor radar",
-    h1:'Ten PRs open. <span class="hl">One needs you today.</span>',
-    lede:"Type a GitHub username. PR Tracker pulls every open pull request that person has across public repos and sorts them by what needs action first, so the one with changes requested never hides under the quiet ones.",
-    idle:"waiting for a username",
-    honest_h:"[ honest limits of the browser version ]",
-    honest1:"This page talks to the public GitHub API from your browser, no token and no server in between. GitHub allows about 60 unauthenticated requests per hour from one IP, so review status is checked for up to 15 pull requests per scan. The rest are grouped by draft state, age and comments.",
-    honest2:"Failing CI checks are not shown here because the browser API cannot read the check rollup without a token. The CLI version reads review decision and failing checks for every PR, and prints JSON for scripts.",
-    foot:"PR Tracker is open source under the MIT license. Data comes live from api.github.com, nothing is stored.",
-    scanning:u=>`scanning open PRs by <b>${u}</b> across github...`,
-    found:n=>`found ${n} open pull request${n===1?"":"s"}`,
-    reviews:n=>`checking review status on ${n} of them...`,
-    done:"done. grouped by what needs action first.",
-    none:u=>`no open pull requests found for ${u}. either everything merged, or nothing is open right now.`,
-    baduser:"that username does not look right. letters, numbers and hyphens only.",
-    notfound:u=>`github has no user called ${u}, or the search came back empty.`,
-    ratelimit:"github rate limit hit for this IP. wait a bit and try again, or use the CLI with a token.",
-    failed:"could not reach the github api. check your connection and try again.",
-    total:"open PRs", hot:"need action", ready:"approved", stale:"stale / quiet", merged:"merged PRs",
-    merged_h:"recently merged", merged_desc:"the ones that landed. latest first.", merged_on:d=>`merged ${d}`,
-    copy:"copy summary", copied:"copied to clipboard",
-    comments:n=>`${n} comment${n===1?"":"s"}`,
-    updated:d=>d===0?"updated today":`updated ${d}d ago`,
-    groups:{
-      "changes-requested":["changes requested","a reviewer asked for changes. this one is on you."],
-      "ready":["approved, ready","approved in review. waiting on a maintainer to merge."],
-      "stale":["stale","no update for 7 days or more. a polite follow up may help."],
-      "no-response":["no response","zero comments and quiet for 3 days or more."],
-      "waiting":["waiting","recently active, waiting on reviewers."],
-      "draft":["drafts","not ready for review yet, kept out of the way."]
-    }
-  }
-};
 let lastResult = null;
 
-
-function esc(s){
-  return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-}
-function log(html){ $("log").innerHTML = html; }
-function ageDays(iso){
-  return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000));
-}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function log(html){$("log").innerHTML=html;}
+function ageDays(iso){return Math.max(0,Math.floor((Date.now()-new Date(iso).getTime())/86400000));}
 function classify(pr){
-  if (pr.draft) return "draft";
-  if (pr.review === "CHANGES_REQUESTED") return "changes-requested";
-  if (pr.review === "APPROVED") return "ready";
-  if (pr.age >= 7) return "stale";
-  if (pr.comments === 0 && pr.age >= 3) return "no-response";
+  if(pr.draft)return "draft";
+  if(pr.review==="CHANGES_REQUESTED")return "changes-requested";
+  if(pr.review==="APPROVED")return "ready";
+  if(pr.age>=7)return "stale";
+  if(pr.comments===0&&pr.age>=3)return "no-response";
   return "waiting";
 }
-
+function staleAlert(pr){
+  if(pr.draft)return "none";
+  if(pr.status==="changes-requested"&&pr.age>=3)return "critical";
+  if(pr.age>=21)return "critical";
+  if(pr.age>=7)return "stale";
+  if(pr.age>=3&&pr.comments===0)return "watch";
+  return "none";
+}
+function mergeProbability(pr){
+  let score=50;const factors=[];
+  if(pr.draft){score-=35;factors.push("draft (-35)");}
+  if(pr.review==="APPROVED"){score+=30;factors.push("approved (+30)");}
+  else if(pr.review==="CHANGES_REQUESTED"){score-=30;factors.push("changes requested (-30)");}
+  if(pr.age>=21){score-=18;factors.push("quiet 21+ days (-18)");}
+  else if(pr.age>=7){score-=10;factors.push("quiet 7+ days (-10)");}
+  else if(pr.age>=3&&pr.comments===0){score-=6;factors.push("no response 3+ days (-6)");}
+  if(pr.comments>=5){score+=6;factors.push("active discussion (+6)");}
+  else if(pr.comments>=1){score+=3;factors.push("some discussion (+3)");}
+  score=Math.max(2,Math.min(97,score));
+  return {score,label:score>=75?"high":score>=45?"medium":"low",factors};
+}
+function median(values){
+  if(!values.length)return null;
+  const v=[...values].sort((a,b)=>a-b),m=Math.floor(v.length/2);
+  return v.length%2?v[m]:(v[m-1]+v[m])/2;
+}
+function responseEstimates(prs){
+  const byRepo={},overall=[];
+  for(const pr of prs){
+    if(pr.firstResponseHours==null)continue;
+    (byRepo[pr.repo]=byRepo[pr.repo]||[]).push(pr.firstResponseHours);
+    overall.push(pr.firstResponseHours);
+  }
+  const repos={};
+  for(const [repo,values] of Object.entries(byRepo))
+    repos[repo]={medianHours:median(values),sample:values.length};
+  return {repos,overall:median(overall),sample:overall.length};
+}
+function estimateFor(pr,estimates){
+  const repo=estimates.repos[pr.repo];
+  if(repo)return {hours:repo.medianHours,basis:`${repo.sample} responded PR(s) in ${pr.repo}`};
+  if(estimates.overall!=null)return {hours:estimates.overall,basis:`${estimates.sample} responded PR(s) across repos`};
+  return {hours:null,basis:"no first-review data in this sample yet"};
+}
+function fmtHours(h){
+  if(h==null)return "unknown yet";
+  return h<24?`about ${Math.round(h)}h`:`about ${(h/24).toFixed(1)}d`;
+}
+function followUpDraft(pr){
+  let body;
+  if(pr.status==="ready")body="Hi, thanks for the approval on this one. It looks ready to merge whenever you have a moment. Happy to rebase if anything has moved since the review.";
+  else if(pr.status==="changes-requested")body="Hi, I have pushed updates addressing the requested changes. Could you take another look when you get a chance? Happy to adjust further if needed.";
+  else if(pr.status==="no-response")body=`Hi, gentle ping on this PR, open for ${pr.openDays} days with no feedback yet. A quick look, or a pointer to the right reviewer, would mean a lot. Happy to change the approach if it does not fit.`;
+  else if(pr.status==="stale")body=`Hi, following up on this PR, quiet for ${pr.age} days. It is still ready from my side and I can rebase on request. Please let me know if it should be closed instead.`;
+  else body="Hi, checking in on this PR. Please let me know if you need anything else from my side to move it forward.";
+  return `[${pr.repo}#${pr.number}] ${pr.title}\n${body}\n${pr.url}`;
+}
 async function gh(path){
-  const r = await fetch("https://api.github.com" + path, {
-    headers: { "Accept": "application/vnd.github+json" }
-  });
-  if (r.status === 403 || r.status === 429) throw new Error("ratelimit");
-  if (r.status === 422) throw new Error("notfound");
-  if (!r.ok) throw new Error("failed");
+  const r=await fetch("https://api.github.com"+path,{headers:{"Accept":"application/vnd.github+json"}});
+  if(r.status===403||r.status===429)throw new Error("ratelimit");
+  if(r.status===422)throw new Error("notfound");
+  if(!r.ok)throw new Error("failed");
   return r.json();
 }
-
-async function scan(user){
-  const t = STR.en;
-  log(`<span class="spin"></span>${t.scanning(esc(user))}`);
-  $("results").innerHTML = "";
-  const q = encodeURIComponent(`is:pr is:open author:${user}`);
-  // Page through every result (GitHub search caps at 1,000) instead of
-  // silently stopping at the first 100.
-  let items = [];
-  for (let page = 1; page <= 10; page++){
-    const data = await gh(`/search/issues?q=${q}&per_page=100&page=${page}&sort=updated&order=desc`);
-    items = items.concat(data.items || []);
-    if (!data.items || data.items.length < 100 || items.length >= (data.total_count || 0)) break;
+async function scanUser(user,reviewBudget){
+  const q=encodeURIComponent(`is:pr is:open author:${user}`);
+  let items=[];
+  for(let page=1;page<=10;page++){
+    const data=await gh(`/search/issues?q=${q}&per_page=100&page=${page}&sort=updated&order=desc`);
+    items=items.concat(data.items||[]);
+    if(!data.items||data.items.length<100||items.length>=(data.total_count||0))break;
   }
-  const prs = items.map(it => ({
-    repo: it.repository_url.split("/repos/")[1] || "",
-    number: it.number,
-    title: it.title,
-    url: it.html_url,
-    draft: !!it.draft,
-    comments: it.comments || 0,
-    age: ageDays(it.updated_at),
-    review: null
+  const prs=items.map(it=>({
+    author:user,
+    repo:it.repository_url.split("/repos/")[1]||"",
+    number:it.number,title:it.title,url:it.html_url,
+    draft:!!it.draft,comments:it.comments||0,
+    age:ageDays(it.updated_at),openDays:ageDays(it.created_at),
+    createdAt:it.created_at,review:null,firstResponseHours:null
   }));
-  log(`<span class="ok">[ok]</span> ${t.found(prs.length)}`);
-  let merged = {total:0, items:[]};
-  try {
-    const mq = encodeURIComponent(`is:pr is:merged author:${user}`);
-    const mdata = await gh(`/search/issues?q=${mq}&per_page=10&sort=updated&order=desc`);
-    merged = { total: mdata.total_count || 0, items: (mdata.items || []).map(it => ({
-      repo: it.repository_url.split("/repos/")[1] || "",
-      number: it.number, title: it.title, url: it.html_url,
-      comments: it.comments || 0,
-      mergedDate: it.closed_at ? it.closed_at.slice(0,10) : ""
-    }))};
-  } catch(e){ /* merged section simply stays empty if the api refuses */ }
-  if (!prs.length){ lastResult = {user, prs, merged}; render(user, prs, merged); return; }
-
-  const toCheck = prs.filter(p => !p.draft).slice(0, REVIEW_LIMIT);
-  if (toCheck.length){
-    log(`<span class="spin"></span>${t.reviews(toCheck.length)}`);
-    await Promise.all(toCheck.map(async p => {
-      try {
-        const reviews = await gh(`/repos/${p.repo}/pulls/${p.number}/reviews?per_page=100`);
-        const latest = {};
-        for (const rv of reviews){
-          if (!rv.user) continue;
-          if (rv.state === "DISMISSED") delete latest[rv.user.login];
-          else if (rv.state === "APPROVED" || rv.state === "CHANGES_REQUESTED")
-            latest[rv.user.login] = rv.state;
+  let merged={total:0,items:[]};
+  try{
+    const mq=encodeURIComponent(`is:pr is:merged author:${user}`);
+    const mdata=await gh(`/search/issues?q=${mq}&per_page=10&sort=updated&order=desc`);
+    merged={total:mdata.total_count||0,items:(mdata.items||[]).map(it=>({
+      author:user,repo:it.repository_url.split("/repos/")[1]||"",
+      number:it.number,title:it.title,url:it.html_url,comments:it.comments||0,
+      mergedDate:it.closed_at?it.closed_at.slice(0,10):""}))};
+  }catch(e){}
+  const toCheck=prs.filter(p=>!p.draft).slice(0,reviewBudget);
+  await Promise.all(toCheck.map(async p=>{
+    try{
+      const reviews=await gh(`/repos/${p.repo}/pulls/${p.number}/reviews?per_page=100`);
+      const latest={};let first=null;
+      for(const rv of reviews){
+        if(!rv.user)continue;
+        if(rv.user.login.toLowerCase()!==user.toLowerCase()&&!rv.user.login.endsWith("[bot]")&&rv.submitted_at){
+          const when=new Date(rv.submitted_at).getTime();
+          if(first===null||when<first)first=when;
         }
-        const states = Object.values(latest);
-        if (states.includes("CHANGES_REQUESTED")) p.review = "CHANGES_REQUESTED";
-        else if (states.includes("APPROVED")) p.review = "APPROVED";
-      } catch(e){ /* review status stays unknown, grouping falls back to age and comments */ }
-    }));
-  }
-  prs.forEach(p => p.status = classify(p));
-  prs.sort((a,b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || b.age - a.age);
-  lastResult = {user, prs, merged};
-  log(`<span class="ok">[done]</span> ${t.done}`);
-  render(user, prs, merged);
+        if(rv.state==="DISMISSED")delete latest[rv.user.login];
+        else if(rv.state==="APPROVED"||rv.state==="CHANGES_REQUESTED")latest[rv.user.login]=rv.state;
+      }
+      if(first!==null)p.firstResponseHours=Math.max(0,(first-new Date(p.createdAt).getTime())/3600000);
+      const states=Object.values(latest);
+      if(states.includes("CHANGES_REQUESTED"))p.review="CHANGES_REQUESTED";
+      else if(states.includes("APPROVED"))p.review="APPROVED";
+    }catch(e){}
+  }));
+  prs.forEach(p=>{p.status=classify(p);p.alert=staleAlert(p);p.probability=mergeProbability(p);});
+  return {user,prs,merged};
 }
-
-function render(user, prs, merged){
-  merged = merged || {total:0, items:[]};
-  const t = STR.en;
-  const box = $("results");
-  if (!prs.length && !merged.total){
-    box.innerHTML = `<div class="empty">${esc(t.none(user))}</div>`;
+async function scan(users){
+  log(`<span class="spin"></span>scanning open PRs by <b>${esc(users.join(", "))}</b> across github...`);
+  $("results").innerHTML="";
+  const results=[];
+  let budget=REVIEW_LIMIT;
+  for(const user of users){
+    const result=await scanUser(user,Math.max(0,budget));
+    budget-=Math.min(budget,result.prs.filter(p=>!p.draft).length);
+    results.push(result);
+    log(`<span class="ok">[ok]</span> ${esc(user)}: ${result.prs.length} open, ${result.merged.total} merged`);
+  }
+  const prs=results.flatMap(r=>r.prs);
+  prs.sort((a,b)=>ORDER.indexOf(a.status)-ORDER.indexOf(b.status)||b.age-a.age);
+  const mergedItems=results.flatMap(r=>r.merged.items)
+    .sort((a,b)=>b.mergedDate.localeCompare(a.mergedDate)).slice(0,10);
+  const mergedTotal=results.reduce((n,r)=>n+r.merged.total,0);
+  lastResult={users,results,prs,mergedTotal,mergedItems,estimates:responseEstimates(prs)};
+  log(`<span class="ok">[done]</span> grouped by what needs action first.`);
+  render();
+}
+const GROUPS={
+  "changes-requested":["changes requested","a reviewer asked for changes. this one is on you."],
+  "ready":["approved, ready","approved in review. waiting on a maintainer to merge."],
+  "stale":["stale","no update for 7 days or more. a polite follow up may help."],
+  "no-response":["no response","zero comments and quiet for 3 days or more."],
+  "waiting":["waiting","recently active, waiting on reviewers."],
+  "draft":["drafts","not ready for review yet, kept out of the way."]
+};
+function prCard(p,estimates,showAuthor){
+  const est=estimateFor(p,estimates);
+  const alert=p.alert!=="none"?`<span class="alert ${p.alert==="critical"?"critical":""}">${esc(p.alert)} alert</span>`:"";
+  return `<div class="pr">
+    <span class="repo">${esc(p.repo)}#${p.number}</span>
+    <span class="pr-main"><a href="${esc(p.url)}" target="_blank" rel="noopener"><span class="title">${esc(p.title)}</span></a>
+    <span class="meta" style="display:block">${showAuthor?"@"+esc(p.author)+" · ":""}updated ${p.age}d ago · open ${p.openDays}d · ${p.comments} comment${p.comments===1?"":"s"}</span>
+    <span class="prob"><span class="bar ${p.probability.label==="low"?"low":""}"><i style="width:${p.probability.score}%"></i></span>
+    merge probability ${p.probability.score}% (${p.probability.label}, heuristic) · maintainer response ${esc(fmtHours(est.hours))} [${esc(est.basis)}]</span></span>
+    ${alert}<span class="age">${p.age}d</span>
+    <button class="mini" type="button" data-followup="${esc(p.url)}">copy follow-up</button>
+  </div>`;
+}
+function render(){
+  const {users,results,prs,mergedTotal,mergedItems,estimates}=lastResult;
+  const box=$("results");
+  if(!prs.length&&!mergedTotal){
+    box.innerHTML=`<div class="empty">no open pull requests found for ${esc(users.join(", "))}.</div>`;
     return;
   }
-  const count = s => prs.filter(p => p.status === s).length;
-  let html = `<div class="stats">
-    <div class="stat total"><b>${prs.length}</b><span>${t.total}</span></div>
-    <div class="stat hot"><b>${count("changes-requested")}</b><span>${t.hot}</span></div>
-    <div class="stat ready"><b>${count("ready")}</b><span>${t.ready}</span></div>
-    <div class="stat stale"><b>${count("stale") + count("no-response")}</b><span>${t.stale}</span></div>
-    <div class="stat merged"><b>${merged.total}</b><span>${t.merged}</span></div>
+  const count=s=>prs.filter(p=>p.status===s).length;
+  const alerts=prs.filter(p=>p.alert==="stale"||p.alert==="critical").length;
+  const queue=prs.filter(p=>["waiting","no-response","stale","ready"].includes(p.status))
+    .sort((a,b)=>b.age-a.age);
+  let html=`<div class="stats">
+    <div class="stat total"><b>${prs.length}</b><span>open PRs</span></div>
+    <div class="stat hot"><b>${count("changes-requested")}</b><span>need action</span></div>
+    <div class="stat ready"><b>${count("ready")}</b><span>approved</span></div>
+    <div class="stat stale"><b>${alerts}</b><span>stale alerts</span></div>
+    <div class="stat merged"><b>${mergedTotal}</b><span>merged PRs</span></div>
   </div>`;
-  for (const status of ORDER){
-    const group = prs.filter(p => p.status === status);
-    if (!group.length) continue;
-    const [title, desc] = t.groups[status];
-    html += `<section class="group g-${status}">
-      <div class="group-head"><h2>[ ${esc(title)} ]</h2><span class="count">${group.length}</span><p>${esc(desc)}</p></div>`;
-    for (const p of group){
-      html += `<a class="pr" href="${esc(p.url)}" target="_blank" rel="noopener">
+  html+=`<section class="panel"><h2>[ contributor stats${users.length>1?" · team view":""} ]</h2>
+    <p>Median first review response uses the checked sample only. Merge probability is a heuristic from visible signals, not a prediction.</p>
+    <table class="team"><thead><tr><th>user</th><th>open</th><th>merged</th><th>repos</th><th>alerts</th><th>queue</th><th>avg probability</th><th>median response</th></tr></thead><tbody>`;
+  for(const r of results){
+    const repos=new Set(r.prs.map(p=>p.repo)).size;
+    const avg=r.prs.length?Math.round(r.prs.reduce((n,p)=>n+p.probability.score,0)/r.prs.length):"n/a";
+    const est=responseEstimates(r.prs);
+    html+=`<tr><td>@${esc(r.user)}</td><td>${r.prs.length}</td><td>${r.merged.total}</td><td>${repos}</td>
+      <td>${r.prs.filter(p=>p.alert==="stale"||p.alert==="critical").length}</td>
+      <td>${r.prs.filter(p=>["waiting","no-response","stale","ready"].includes(p.status)).length}</td>
+      <td>${avg}${avg==="n/a"?"":"%"}</td><td>${esc(fmtHours(est.overall))} (sample ${est.sample})</td></tr>`;
+  }
+  html+=`</tbody></table></section>`;
+  if(queue.length){
+    html+=`<section class="panel"><h2>[ review queue ]</h2>
+      <p>Waiting on reviewers or a maintainer, quietest first. Follow-up drafts are copied for you to review, never posted automatically.</p>`;
+    for(const p of queue.slice(0,10))html+=prCard(p,estimates,users.length>1);
+    html+=`</section>`;
+  }
+  for(const status of ORDER){
+    const group=prs.filter(p=>p.status===status);
+    if(!group.length)continue;
+    const [title,desc]=GROUPS[status];
+    html+=`<section class="group g-${status}"><div class="group-head"><h2>[ ${esc(title)} ]</h2><span class="count">${group.length}</span><p>${esc(desc)}</p></div>`;
+    for(const p of group)html+=prCard(p,estimates,users.length>1);
+    html+=`</section>`;
+  }
+  if(mergedItems.length){
+    html+=`<section class="group g-merged"><div class="group-head"><h2>[ recently merged ]</h2><span class="count">${mergedTotal}</span><p>the ones that landed. latest first.</p></div>`;
+    for(const p of mergedItems){
+      html+=`<a class="pr" href="${esc(p.url)}" target="_blank" rel="noopener">
         <span class="repo">${esc(p.repo)}#${p.number}</span>
         <span><span class="title">${esc(p.title)}</span>
-        <span class="meta" style="display:block">${esc(t.updated(p.age))} · ${esc(t.comments(p.comments))}</span></span>
-        <span class="age">${p.age}d</span>
-      </a>`;
+        <span class="meta" style="display:block">${users.length>1?"@"+esc(p.author)+" · ":""}merged ${esc(p.mergedDate)} · ${p.comments} comments</span></span>
+        <span class="age">merged</span></a>`;
     }
-    html += `</section>`;
+    html+=`</section>`;
   }
-  if (merged.items.length){
-    html += `<section class="group g-merged">
-      <div class="group-head"><h2>[ ${esc(t.merged_h)} ]</h2><span class="count">${merged.total}</span><p>${esc(t.merged_desc)}</p></div>`;
-    for (const p of merged.items){
-      html += `<a class="pr" href="${esc(p.url)}" target="_blank" rel="noopener">
-        <span class="repo">${esc(p.repo)}#${p.number}</span>
-        <span><span class="title">${esc(p.title)}</span>
-        <span class="meta" style="display:block">${esc(t.merged_on(p.mergedDate))} · ${esc(t.comments(p.comments))}</span></span>
-        <span class="age">merged</span>
-      </a>`;
+  html+=`<div class="actions"><button class="btn" type="button" id="copy">copy summary</button>
+    <a class="btn" href="https://github.com/solohackerzorg/pr-tracker" target="_blank" rel="noopener">star on github</a></div>`;
+  box.innerHTML=html;
+  box.querySelectorAll("[data-followup]").forEach(btn=>{
+    btn.onclick=async()=>{
+      const pr=prs.find(p=>p.url===btn.dataset.followup);
+      try{await navigator.clipboard.writeText(followUpDraft(pr));btn.textContent="draft copied";}
+      catch(e){btn.textContent="copy blocked by browser";}
+    };
+  });
+  $("copy").onclick=async()=>{
+    const lines=[`PR Tracker Pro: ${prs.length} open PRs, ${mergedTotal} merged for ${users.join(", ")}`];
+    for(const status of ORDER){
+      const group=prs.filter(p=>p.status===status);
+      if(group.length)lines.push(`${GROUPS[status][0]}: ${group.length}`);
     }
-    html += `</section>`;
-  }
-  html += `<div class="actions">
-    <button class="btn" type="button" id="copy">${esc(t.copy)}</button>
-    <a class="btn" href="https://github.com/solohackerzorg/pr-tracker" target="_blank" rel="noopener">star on github</a>
-  </div>`;
-  box.innerHTML = html;
-  $("copy").onclick = async () => {
-    const lines = [`PR Tracker: ${prs.length} open PRs, ${merged.total} merged for ${user}`];
-    for (const status of ORDER){
-      const group = prs.filter(p => p.status === status);
-      if (group.length) lines.push(`${t.groups[status][0]}: ${group.length}`);
-    }
-    lines.push("https://solohackerzorg.github.io/pr-tracker/");
-    try { await navigator.clipboard.writeText(lines.join("\n")); $("copy").textContent = t.copied; }
-    catch(e){ $("copy").textContent = lines.join(" · "); }
+    lines.push(`stale alerts: ${alerts}`,`review queue: ${queue.length}`,
+      "https://solohackerzorg.github.io/pr-tracker/");
+    try{await navigator.clipboard.writeText(lines.join("\n"));$("copy").textContent="copied to clipboard";}
+    catch(e){$("copy").textContent=lines.join(" · ");}
   };
 }
-
-$("form").addEventListener("submit", async e => {
+$("form").addEventListener("submit",async e=>{
   e.preventDefault();
-  const user = $("user").value.trim().replace(/^@/, "");
-  const t = STR.en;
-  if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(user)){
-    log(`<span class="bad">[x]</span> ${t.baduser}`);
+  const users=[...new Set($("user").value.split(/[\s,]+/).map(u=>u.trim().replace(/^@/,"")).filter(Boolean))].slice(0,10);
+  if(!users.length||users.some(u=>!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(u))){
+    log(`<span class="bad">[x]</span> usernames do not look right. letters, numbers and hyphens only, separated by commas for team view.`);
     return;
   }
-  $("run").disabled = true;
-  try { await scan(user); }
+  $("run").disabled=true;
+  try{await scan(users);}
   catch(err){
-    if (err.message === "ratelimit") log(`<span class="warn">[!]</span> ${t.ratelimit}`);
-    else if (err.message === "notfound") log(`<span class="bad">[x]</span> ${t.notfound(esc(user))}`);
-    else log(`<span class="bad">[x]</span> ${t.failed}`);
-  } finally { $("run").disabled = false; }
+    if(err.message==="ratelimit")log(`<span class="warn">[!]</span> github rate limit hit for this IP. wait a bit and try again, or use the CLI with a token.`);
+    else if(err.message==="notfound")log(`<span class="bad">[x]</span> github search came back empty for one of those usernames.`);
+    else log(`<span class="bad">[x]</span> could not reach the github api. check your connection and try again.`);
+  }finally{$("run").disabled=false;}
 });
-document.querySelectorAll(".chip").forEach(c => c.onclick = () => {
-  $("user").value = c.dataset.user;
-  $("form").requestSubmit();
+document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
+  $("user").value=c.dataset.user;$("form").requestSubmit();
 });
-const preset = new URLSearchParams(location.search).get("user");
-if (preset){ $("user").value = preset; $("form").requestSubmit(); }
+const preset=new URLSearchParams(location.search).get("user");
+if(preset){$("user").value=preset;$("form").requestSubmit();}
 </script>
 </body>
 </html>

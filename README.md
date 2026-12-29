@@ -2,9 +2,9 @@
   <img src="docs/logo.svg" alt="PR Tracker logo, branch lines merging into one tracked point with radar ticks" width="640">
 </p>
 
-# PR Tracker: GitHub Pull Request Tracker CLI for Open Source Contributors
+# PR Tracker Pro: GitHub Pull Request Tracker for Open Source Contributors
 
-**Live demo: [solohackerzorg.github.io/pr-tracker](https://solohackerzorg.github.io/pr-tracker/)** — type any GitHub username and see their open pull requests grouped by action priority, right in the browser. No token needed for the web version. The CLI below adds review decision and failing checks for every PR.
+**Live demo: [solohackerzorg.github.io/pr-tracker](https://solohackerzorg.github.io/pr-tracker/)**: type one GitHub username, or several for team view, and see open pull requests grouped by action priority with merge probability, maintainer response estimates, stale alerts, a review queue and follow-up drafts, right in the browser. No token needed for the web version. The CLI below adds review decision and failing checks for every PR.
 
 [![Tests](https://github.com/solohackerzorg/pr-tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/solohackerzorg/pr-tracker/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -37,6 +37,14 @@ PR Tracker solves this problem from your terminal. Give it a GitHub username and
 - Zero runtime dependencies, pure Python standard library
 - Works on Windows, macOS, and Linux
 - MIT licensed and free to use, modify, and share
+- **Pro:** maintainer response estimates (median first response per repo, sample size shown, honest unknown with no data)
+- **Pro:** merge probability heuristic with visible factors, never presented as a prediction
+- **Pro:** stale alerts (watch, stale, critical) and suggested follow-up dates
+- **Pro:** review queue, quietest waiting pull requests first
+- **Pro:** contributor stats with merged, closed-unmerged and merge rate
+- **Pro:** polite follow-up draft generator, copied or printed for review, never posted automatically
+- **Pro:** team view for several usernames at once, in the CLI and the web demo
+- English only, with a proper logo, favicon and social preview
 
 ## Pull request statuses explained
 
@@ -104,6 +112,19 @@ Get JSON output for scripts, dashboards, and automation:
 pr-tracker <github-username> --json
 ```
 
+Team view with the review queue, follow-up drafts and contributor stats:
+
+```bash
+pr-tracker alice bob carol --queue --follow-ups --stats
+pr-tracker <github-username> --alerts
+```
+
+Merge probability is a heuristic from visible signals such as review
+decision, checks, quiet time, discussion and diff size. It is an estimate to
+help prioritise, not a prediction or guarantee. Maintainer response
+estimates are medians of first-response times in the sampled pull requests,
+always shown with their sample size.
+
 ## Example output
 
 ```text
@@ -170,7 +191,6 @@ Contributions are welcome. Bug reports, feature requests, and pull requests that
 
 ## Roadmap
 
-- Follow up reminders after a configurable number of days
 - Repository and label filters
 - Markdown report export for weekly contributor updates
 - GitHub Actions scheduled report

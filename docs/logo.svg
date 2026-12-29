@@ -31,5 +31,5 @@
     <path d="M146 62v-14M146 152v-14M108 100H94M198 100h-14"/>
   </g>
   <text x="228" y="98" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="52" font-weight="700" fill="#eafff3">PR<tspan fill="#00ff9d">Tracker</tspan><tspan fill="#00e5ff">_</tspan></text>
-  <text x="230" y="136" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="19" fill="#8fb8a4">which pull request needs you first</text>
+  <text x="230" y="136" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="19" fill="#8fb8a4">PRO · which pull request needs you first</text>
 </svg>

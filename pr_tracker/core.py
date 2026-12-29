@@ -1,6 +1,13 @@
 from __future__ import annotations
-from dataclasses import dataclass
-from datetime import datetime, timezone
+
+import statistics
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+
+
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
 
 @dataclass
 class PullRequest:
@@ -13,13 +20,30 @@ class PullRequest:
     comments: int = 0
     review_decision: str | None = None
     checks: str | None = None
+    author: str = ""
+    created_at: datetime | None = None
+    first_response_at: datetime | None = None
+    additions: int = 0
+    deletions: int = 0
+    changed_files: int = 0
+    mergeable: str | None = None
 
     @property
     def age_days(self) -> int:
-        updated = self.updated_at
-        if updated.tzinfo is None:
-            updated = updated.replace(tzinfo=timezone.utc)
-        return max(0, (datetime.now(timezone.utc) - updated).days)
+        """Days since last update (kept for backward compatibility)."""
+        return max(0, (datetime.now(timezone.utc) - _aware(self.updated_at)).days)
+
+    @property
+    def open_days(self) -> int:
+        start = self.created_at or self.updated_at
+        return max(0, (datetime.now(timezone.utc) - _aware(start)).days)
+
+    @property
+    def first_response_hours(self) -> float | None:
+        if not self.created_at or not self.first_response_at:
+            return None
+        hours = (_aware(self.first_response_at) - _aware(self.created_at)).total_seconds() / 3600
+        return max(0.0, hours)
 
     @property
     def status(self) -> str:
@@ -29,9 +53,7 @@ class PullRequest:
             return "changes-requested"
         if self.checks in {"FAILURE", "ERROR"}:
             return "checks-failing"
-        if self.review_decision == "APPROVED" and \
-                self.checks not in {"PENDING", "EXPECTED"}:
-            # Approved but CI still running is not ready to merge yet.
+        if self.review_decision == "APPROVED" and self.checks not in {"PENDING", "EXPECTED"}:
             return "ready"
         if self.age_days >= 7:
             return "stale"
@@ -39,15 +61,226 @@ class PullRequest:
             return "no-response"
         return "waiting"
 
+    @property
+    def stale_alert(self) -> str:
+        """none | watch | stale | critical. Drafts never alert."""
+        if self.draft:
+            return "none"
+        if self.status in {"changes-requested", "checks-failing"}:
+            return "critical" if self.age_days >= 3 else "watch"
+        if self.age_days >= 21:
+            return "critical"
+        if self.age_days >= 7:
+            return "stale"
+        if self.age_days >= 3 and self.comments == 0:
+            return "watch"
+        return "none"
+
+    @property
+    def next_follow_up(self) -> str | None:
+        """Suggested follow-up date (ISO). None when action is on the author."""
+        if self.status in {"changes-requested", "checks-failing", "draft"}:
+            return None
+        wait = 3 if self.status == "ready" else 7
+        due = _aware(self.updated_at) + timedelta(days=wait)
+        return due.date().isoformat()
+
+
 def priority(pr: PullRequest) -> int:
-    order = {"changes-requested":0,"checks-failing":1,"ready":2,"stale":3,"no-response":4,"waiting":5,"draft":6}
+    order = {"changes-requested": 0, "checks-failing": 1, "ready": 2,
+             "stale": 3, "no-response": 4, "waiting": 5, "draft": 6}
     return order[pr.status]
+
 
 def sort_prs(prs):
     return sorted(prs, key=lambda p: (priority(p), -p.age_days))
 
+
 def summary(prs):
-    counts={}
+    counts: dict[str, int] = {}
     for pr in prs:
-        counts[pr.status]=counts.get(pr.status,0)+1
+        counts[pr.status] = counts.get(pr.status, 0) + 1
     return counts
+
+
+def merge_probability(pr: PullRequest) -> dict:
+    """Honest heuristic, not a prediction.
+
+    Returns a 0-100 score with the factors that moved it, so the number is
+    never presented as a guarantee. Based only on visible signals: review
+    decision, checks, draft state, quiet time, engagement and diff size.
+    """
+    score = 50
+    factors: list[str] = []
+    if pr.draft:
+        score -= 35
+        factors.append("draft, not ready for review (-35)")
+    if pr.review_decision == "APPROVED":
+        score += 30
+        factors.append("approved in review (+30)")
+    elif pr.review_decision == "CHANGES_REQUESTED":
+        score -= 30
+        factors.append("changes requested (-30)")
+    elif pr.review_decision == "REVIEW_REQUIRED":
+        score -= 5
+        factors.append("review still required (-5)")
+    if pr.checks == "SUCCESS":
+        score += 12
+        factors.append("checks passing (+12)")
+    elif pr.checks in {"FAILURE", "ERROR"}:
+        score -= 25
+        factors.append("checks failing (-25)")
+    elif pr.checks in {"PENDING", "EXPECTED"}:
+        score -= 5
+        factors.append("checks still running (-5)")
+    if pr.mergeable == "CONFLICTING":
+        score -= 20
+        factors.append("merge conflicts (-20)")
+    if pr.age_days >= 21:
+        score -= 18
+        factors.append("quiet for 21+ days (-18)")
+    elif pr.age_days >= 7:
+        score -= 10
+        factors.append("quiet for 7+ days (-10)")
+    elif pr.age_days >= 3 and pr.comments == 0:
+        score -= 6
+        factors.append("no response after 3+ days (-6)")
+    if pr.comments >= 5:
+        score += 6
+        factors.append("active discussion (+6)")
+    elif pr.comments >= 1:
+        score += 3
+        factors.append("some discussion (+3)")
+    size = pr.additions + pr.deletions
+    if size > 1000:
+        score -= 10
+        factors.append("very large diff, slower to review (-10)")
+    elif 0 < size <= 100:
+        score += 5
+        factors.append("small diff, easy to review (+5)")
+    score = max(2, min(97, score))
+    label = "high" if score >= 75 else "medium" if score >= 45 else "low"
+    return {"score": score, "label": label, "factors": factors,
+            "note": "heuristic estimate from visible signals, not a prediction"}
+
+
+def response_estimates(prs) -> dict:
+    """Median first-response time per repo, from PRs that have response data.
+
+    Honest about sample size: a repo estimate needs at least one responded
+    PR in the sample, otherwise it falls back to the overall median, and if
+    there is no response data at all the estimate is None (unknown).
+    """
+    by_repo: dict[str, list[float]] = {}
+    overall: list[float] = []
+    for pr in prs:
+        hours = pr.first_response_hours
+        if hours is None:
+            continue
+        by_repo.setdefault(pr.repo, []).append(hours)
+        overall.append(hours)
+    repos = {repo: {"median_hours": round(statistics.median(values), 1),
+                    "sample": len(values)}
+             for repo, values in by_repo.items()}
+    return {"repos": repos,
+            "overall_median_hours": round(statistics.median(overall), 1) if overall else None,
+            "sample": len(overall)}
+
+
+def response_estimate_for(pr: PullRequest, estimates: dict) -> dict:
+    repo = estimates.get("repos", {}).get(pr.repo)
+    if repo:
+        return {"median_hours": repo["median_hours"], "sample": repo["sample"],
+                "basis": f"{repo['sample']} responded PR(s) in {pr.repo}"}
+    if estimates.get("overall_median_hours") is not None:
+        return {"median_hours": estimates["overall_median_hours"],
+                "sample": estimates["sample"],
+                "basis": f"{estimates['sample']} responded PR(s) across repos"}
+    return {"median_hours": None, "sample": 0,
+            "basis": "no first-response data in this sample yet"}
+
+
+def review_queue(prs):
+    """PRs waiting on reviewers or a maintainer, oldest quiet first."""
+    queued = [p for p in prs if p.status in {"waiting", "no-response", "stale", "ready"}]
+    return sorted(queued, key=lambda p: -p.age_days)
+
+
+def contributor_stats(prs, merged: int | None = None,
+                      closed_unmerged: int | None = None) -> dict:
+    repos = sorted({p.repo for p in prs})
+    stats = {
+        "open": len(prs),
+        "repos": len(repos),
+        "repo_list": repos,
+        "by_status": summary(prs),
+        "stale_alerts": sum(1 for p in prs if p.stale_alert in {"stale", "critical"}),
+        "in_review_queue": len(review_queue(prs)),
+        "avg_quiet_days": round(statistics.mean([p.age_days for p in prs]), 1) if prs else 0,
+        "avg_merge_probability": (
+            round(statistics.mean([merge_probability(p)["score"] for p in prs]), 1)
+            if prs else None),
+    }
+    if merged is not None:
+        stats["merged"] = merged
+    if merged is not None and closed_unmerged is not None:
+        decided = merged + closed_unmerged
+        stats["closed_unmerged"] = closed_unmerged
+        stats["merge_rate_percent"] = round(100 * merged / decided, 1) if decided else None
+    estimates = response_estimates(prs)
+    stats["median_first_response_hours"] = estimates["overall_median_hours"]
+    stats["response_sample"] = estimates["sample"]
+    return stats
+
+
+def team_stats(by_author: dict) -> dict:
+    """by_author: {username: [PullRequest, ...]}"""
+    members = {user: contributor_stats(prs) for user, prs in by_author.items()}
+    all_prs = [p for prs in by_author.values() for p in prs]
+    return {"members": members, "team": contributor_stats(all_prs),
+            "review_queue": review_queue(all_prs)}
+
+
+def follow_up_draft(pr: PullRequest) -> str:
+    """Polite follow-up comment draft. Never posted automatically."""
+    ref = f"{pr.repo}#{pr.number}"
+    if pr.status == "ready":
+        body = ("Hi, thanks for the approval on this one. It looks ready to merge "
+                "whenever you have a moment. Happy to rebase if anything has moved "
+                "since the review.")
+    elif pr.status == "changes-requested":
+        body = ("Hi, I have pushed updates addressing the requested changes. "
+                "Could you take another look when you get a chance? "
+                "Happy to adjust further if needed.")
+    elif pr.status == "checks-failing":
+        body = ("Hi, I am looking into the failing checks on this PR and will push "
+                "a fix. Flagging here in case any failure looks unrelated to this change.")
+    elif pr.status == "no-response":
+        body = (f"Hi, gentle ping on this PR, open for {pr.open_days} days with no "
+                "feedback yet. A quick look, or a pointer to the right reviewer, "
+                "would mean a lot. Happy to change the approach if it does not fit.")
+    elif pr.status == "stale":
+        body = (f"Hi, following up on this PR, quiet for {pr.age_days} days. "
+                "It is still ready from my side and I can rebase on request. "
+                "Please let me know if it should be closed instead.")
+    else:
+        body = ("Hi, checking in on this PR. Please let me know if you need "
+                "anything else from my side to move it forward.")
+    return f"[{ref}] {pr.title}\n{body}\n{pr.url}"
+
+
+def pr_to_dict(pr: PullRequest, estimates: dict | None = None) -> dict:
+    data = {
+        "repo": pr.repo, "number": pr.number, "title": pr.title, "url": pr.url,
+        "author": pr.author, "status": pr.status, "age_days": pr.age_days,
+        "open_days": pr.open_days, "comments": pr.comments, "draft": pr.draft,
+        "review_decision": pr.review_decision, "checks": pr.checks,
+        "stale_alert": pr.stale_alert, "next_follow_up": pr.next_follow_up,
+        "merge_probability": merge_probability(pr),
+        "first_response_hours": (round(pr.first_response_hours, 1)
+                                 if pr.first_response_hours is not None else None),
+        "follow_up_draft": follow_up_draft(pr),
+    }
+    if estimates is not None:
+        data["maintainer_response_estimate"] = response_estimate_for(pr, estimates)
+    return data
