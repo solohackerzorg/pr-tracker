@@ -44,11 +44,12 @@ PR Tracker solves this problem from your terminal. Give it a GitHub username and
 - **Pro:** contributor stats with merged, closed-unmerged and merge rate
 - **Pro:** polite follow-up draft generator, copied or printed for review, never posted automatically
 - **Pro:** team view for several usernames at once, in the CLI and the web demo
+- **Pro:** Markdown report export (`--markdown`) for weekly contributor updates, wikis and chat posts
 - English only, with a proper logo, favicon and social preview
 
 ## Pull request statuses explained
 
-PR Tracker assigns exactly one status to every open pull request, checked in this priority order:
+PR Tracker assigns exactly one status to every open pull request. Drafts are always classified as `draft` first; the remaining statuses are checked in this priority order, which is also the display order:
 
 | Priority | Status | Meaning |
 | --- | --- | --- |
@@ -112,6 +113,13 @@ Get JSON output for scripts, dashboards, and automation:
 pr-tracker <github-username> --json
 ```
 
+Markdown report for a weekly update, wiki or chat post (respects the `--status`, `--queue` and `--alerts` filters, and `--follow-ups` adds the drafts):
+
+```bash
+pr-tracker <github-username> --markdown > weekly-pr-report.md
+pr-tracker --version
+```
+
 Team view with the review queue, follow-up drafts and contributor stats:
 
 ```bash
@@ -130,15 +138,20 @@ always shown with their sample size.
 ```text
 Open PRs for solohackerzorg: 3
 Summary: changes-requested=1, no-response=1, ready=1
-[changes-requested] example/project#42 (2d) Fix parser edge case
+solohackerzorg: open=3 repos=3 alerts=0 queue=2 avg_merge_probability=48.0 median_first_response=unknown yet (sample 0)
+Merge probability is a heuristic from visible signals, not a prediction.
+[changes-requested] example/project#42 (2d quiet) Fix parser edge case
+  merge_probability=20% (low) maintainer_response=unknown yet [no first-response data in this sample yet]
   https://github.com/example/project/pull/42
-[ready            ] example/library#18 (1d) Reject invalid input
+[ready            ] example/library#18 (1d quiet) Reject invalid input
+  merge_probability=80% (high) maintainer_response=unknown yet [no first-response data in this sample yet]
   https://github.com/example/library/pull/18
-[no-response      ] example/tool#7 (4d) Handle empty config
+[no-response      ] example/tool#7 (4d quiet) Handle empty config
+  merge_probability=44% (low) maintainer_response=unknown yet [no first-response data in this sample yet] alert=watch follow_up_from=2026-01-08
   https://github.com/example/tool/pull/7
 ```
 
-The number in brackets is how many days have passed since the pull request was last updated.
+The `d quiet` number is how many days have passed since the pull request was last updated.
 
 ## How it works
 
@@ -176,7 +189,7 @@ The [live web demo](https://solohackerzorg.github.io/pr-tracker/) needs no token
 
 ### Can I use the output in scripts or dashboards?
 
-Yes. Add `--json` to get machine readable output with repository, number, title, URL, status, age in days, comment count, draft state, review decision, and check state for every pull request.
+Yes. Add `--json` to get machine readable output with repository, number, title, URL, status, age in days, comment count, draft state, review decision, check state, merge probability, stale alert and follow-up draft for every pull request. Add `--markdown` instead for a ready to paste report.
 
 ## Development
 
@@ -192,7 +205,6 @@ Contributions are welcome. Bug reports, feature requests, and pull requests that
 ## Roadmap
 
 - Repository and label filters
-- Markdown report export for weekly contributor updates
 - GitHub Actions scheduled report
 - Configurable stale and no response thresholds
 

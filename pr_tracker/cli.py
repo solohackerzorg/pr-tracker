@@ -5,10 +5,12 @@ import json
 import sys
 import urllib.error
 
-from .core import (contributor_stats, follow_up_draft, merge_probability,
+from . import __version__
+from .core import (contributor_stats, follow_up_draft, markdown_report,
+                   merge_probability,
                    pr_to_dict, response_estimate_for, response_estimates,
                    review_queue, sort_prs, summary, team_stats)
-from .github import fetch, fetch_counts
+from .github import fetch, fetch_counts, validate_username
 
 STATUSES = ["changes-requested", "checks-failing", "ready", "stale",
             "no-response", "waiting", "draft"]
@@ -31,7 +33,12 @@ def main(argv=None):
                     "stats, follow-up drafts and team view.")
     p.add_argument("authors", nargs="+",
                    help="GitHub username(s). Pass several for team view.")
-    p.add_argument("--json", action="store_true", help="Output JSON")
+    p.add_argument("--version", action="version",
+                   version=f"pr-tracker {__version__}")
+    fmt = p.add_mutually_exclusive_group()
+    fmt.add_argument("--json", action="store_true", help="Output JSON")
+    fmt.add_argument("--markdown", action="store_true",
+                     help="Output a Markdown report for weekly updates")
     p.add_argument("--status", choices=STATUSES,
                    help="Only show one status, for example stale")
     p.add_argument("--queue", action="store_true",
@@ -44,9 +51,17 @@ def main(argv=None):
                    help="Include merged/closed contributor stats (extra API call)")
     args = p.parse_args(argv)
     try:
+        # Dedupe case-insensitively (and "@alice" vs "alice") so the same
+        # person is never fetched twice or double counted in team view.
+        authors, seen_authors = [], set()
+        for raw in args.authors:
+            name = validate_username(raw)
+            if name.lower() not in seen_authors:
+                seen_authors.add(name.lower())
+                authors.append(name)
         by_author = {}
         counts = {}
-        for author in args.authors:
+        for author in authors:
             by_author[author] = sort_prs(fetch(author))
             if args.stats:
                 counts[author] = fetch_counts(author)
@@ -72,6 +87,11 @@ def main(argv=None):
         stats[author] = contributor_stats(prs, c.get("merged"),
                                           c.get("closed_unmerged"))
 
+    if args.markdown:
+        print(markdown_report(authors, all_prs, shown,
+                              follow_ups=args.follow_ups), end="")
+        return 0
+
     if args.json:
         payload = {
             "authors": list(by_author),
@@ -86,11 +106,11 @@ def main(argv=None):
         print(json.dumps(payload, indent=2))
         return 0
 
-    label = ", ".join(args.authors)
+    label = ", ".join(authors)
     print(f"Open PRs for {label}: {len(all_prs)}"
           + (f" (showing {len(shown)})" if len(shown) != len(all_prs) else ""))
     print("Summary:", ", ".join(f"{k}={v}" for k, v in sorted(summary(all_prs).items())) or "none")
-    for author in args.authors:
+    for author in authors:
         s = stats[author]
         line = (f"{author}: open={s['open']} repos={s['repos']} "
                 f"alerts={s['stale_alerts']} queue={s['in_review_queue']} "

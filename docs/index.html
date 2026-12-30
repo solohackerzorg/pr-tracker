@@ -102,6 +102,10 @@ h1 .hl{color:var(--green);text-shadow:0 0 26px rgba(0,255,157,.45)}
 .cmdline input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--text);
   font-family:var(--mono);font-size:16px;padding:10px 2px}
 .cmdline input::placeholder{color:#3d5c4c}
+.cmdline:focus-within{border-color:var(--green);box-shadow:0 0 0 3px rgba(0,255,157,.25)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.panel{overflow-x:auto}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 .run{background:var(--green);color:#02130b;border:0;border-radius:9px;font-family:var(--mono);
   font-weight:800;font-size:14px;padding:13px 20px;cursor:pointer;box-shadow:0 0 22px rgba(0,255,157,.4);white-space:nowrap}
 .run:hover{filter:brightness(1.08)}
@@ -224,7 +228,7 @@ table.team th{color:var(--dim);font-weight:600;text-transform:uppercase;font-siz
         <button class="chip" type="button" data-user="gaearon">gaearon</button>
         <button class="chip" type="button" data-user="solohackerzorg, torvalds">team view demo</button>
       </div>
-      <div class="log" id="log"><span class="dim" data-i="idle">waiting for a username</span> <span class="cursor"></span></div>
+      <div class="log" id="log" aria-live="polite"><span class="dim" data-i="idle">waiting for a username</span> <span class="cursor"></span></div>
     </div>
   </div>
 </section>
@@ -337,7 +341,8 @@ async function scanUser(user,reviewBudget){
   let items=[];
   for(let page=1;page<=10;page++){
     const data=await gh(`/search/issues?q=${q}&per_page=100&page=${page}&sort=updated&order=desc`);
-    items=items.concat(data.items||[]);
+    const seenUrls=new Set(items.map(it=>it.html_url));
+    items=items.concat((data.items||[]).filter(it=>!seenUrls.has(it.html_url)));
     if(!data.items||data.items.length<100||items.length>=(data.total_count||0))break;
   }
   const prs=items.map(it=>({
@@ -348,7 +353,7 @@ async function scanUser(user,reviewBudget){
     age:ageDays(it.updated_at),openDays:ageDays(it.created_at),
     createdAt:it.created_at,review:null,firstResponseHours:null
   }));
-  let merged={total:0,items:[]};
+  let merged={total:null,items:[]};
   try{
     const mq=encodeURIComponent(`is:pr is:merged author:${user}`);
     const mdata=await gh(`/search/issues?q=${mq}&per_page=10&sort=updated&order=desc`);
@@ -389,13 +394,13 @@ async function scan(users){
     const result=await scanUser(user,Math.max(0,budget));
     budget-=Math.min(budget,result.prs.filter(p=>!p.draft).length);
     results.push(result);
-    log(`<span class="ok">[ok]</span> ${esc(user)}: ${result.prs.length} open, ${result.merged.total} merged`);
+    log(`<span class="ok">[ok]</span> ${esc(user)}: ${result.prs.length} open, ${result.merged.total??"unknown"} merged`);
   }
   const prs=results.flatMap(r=>r.prs);
   prs.sort((a,b)=>ORDER.indexOf(a.status)-ORDER.indexOf(b.status)||b.age-a.age);
   const mergedItems=results.flatMap(r=>r.merged.items)
     .sort((a,b)=>b.mergedDate.localeCompare(a.mergedDate)).slice(0,10);
-  const mergedTotal=results.reduce((n,r)=>n+r.merged.total,0);
+  const mergedTotal=results.some(r=>r.merged.total==null)?null:results.reduce((n,r)=>n+r.merged.total,0);
   lastResult={users,results,prs,mergedTotal,mergedItems,estimates:responseEstimates(prs)};
   log(`<span class="ok">[done]</span> grouped by what needs action first.`);
   render();
@@ -437,7 +442,7 @@ function render(){
     <div class="stat hot"><b>${count("changes-requested")}</b><span>need action</span></div>
     <div class="stat ready"><b>${count("ready")}</b><span>approved</span></div>
     <div class="stat stale"><b>${alerts}</b><span>stale alerts</span></div>
-    <div class="stat merged"><b>${mergedTotal}</b><span>merged PRs</span></div>
+    <div class="stat merged"><b>${mergedTotal??"n/a"}</b><span>merged PRs</span></div>
   </div>`;
   html+=`<section class="panel"><h2>[ contributor stats${users.length>1?" · team view":""} ]</h2>
     <p>Median first review response uses the checked sample only. Merge probability is a heuristic from visible signals, not a prediction.</p>
@@ -446,7 +451,7 @@ function render(){
     const repos=new Set(r.prs.map(p=>p.repo)).size;
     const avg=r.prs.length?Math.round(r.prs.reduce((n,p)=>n+p.probability.score,0)/r.prs.length):"n/a";
     const est=responseEstimates(r.prs);
-    html+=`<tr><td>@${esc(r.user)}</td><td>${r.prs.length}</td><td>${r.merged.total}</td><td>${repos}</td>
+    html+=`<tr><td>@${esc(r.user)}</td><td>${r.prs.length}</td><td>${r.merged.total??"n/a"}</td><td>${repos}</td>
       <td>${r.prs.filter(p=>p.alert==="stale"||p.alert==="critical").length}</td>
       <td>${r.prs.filter(p=>["waiting","no-response","stale","ready"].includes(p.status)).length}</td>
       <td>${avg}${avg==="n/a"?"":"%"}</td><td>${esc(fmtHours(est.overall))} (sample ${est.sample})</td></tr>`;
@@ -488,7 +493,7 @@ function render(){
     };
   });
   $("copy").onclick=async()=>{
-    const lines=[`PR Tracker Pro: ${prs.length} open PRs, ${mergedTotal} merged for ${users.join(", ")}`];
+    const lines=[`PR Tracker Pro: ${prs.length} open PRs, ${mergedTotal??"unknown"} merged for ${users.join(", ")}`];
     for(const status of ORDER){
       const group=prs.filter(p=>p.status===status);
       if(group.length)lines.push(`${GROUPS[status][0]}: ${group.length}`);
@@ -501,8 +506,9 @@ function render(){
 }
 $("form").addEventListener("submit",async e=>{
   e.preventDefault();
-  const users=[...new Set($("user").value.split(/[\s,]+/).map(u=>u.trim().replace(/^@/,"")).filter(Boolean))].slice(0,10);
-  if(!users.length||users.some(u=>!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(u))){
+  const seenUsers=new Set();
+  const users=$("user").value.split(/[\s,]+/).map(u=>u.trim().replace(/^@/,"")).filter(u=>u&&!seenUsers.has(u.toLowerCase())&&seenUsers.add(u.toLowerCase())).slice(0,10);
+  if(!users.length||users.some(u=>!/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(u))){
     log(`<span class="bad">[x]</span> usernames do not look right. letters, numbers and hyphens only, separated by commas for team view.`);
     return;
   }

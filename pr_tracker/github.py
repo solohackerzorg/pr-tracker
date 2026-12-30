@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import urllib.error
 import urllib.request
 from datetime import datetime
 
@@ -39,7 +40,9 @@ query($merged:String!,$closed:String!){
 
 
 def validate_username(author: str) -> str:
-    author = (author or "").strip().lstrip("@")
+    author = (author or "").strip()
+    if author.startswith("@"):
+        author = author[1:]
     if not _USERNAME_RE.match(author):
         raise ValueError(
             f"invalid GitHub username: {author!r} "
@@ -48,9 +51,12 @@ def validate_username(author: str) -> str:
 
 
 def _parse_dt(value):
-    if not value:
+    if not value or not isinstance(value, str):
         return None
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
 
 
 def _first_response(node, author):
@@ -72,14 +78,41 @@ def _graphql(token, query, variables):
     body = json.dumps({"query": query, "variables": variables}).encode()
     req = urllib.request.Request(
         "https://api.github.com/graphql", data=body,
-        headers={"Authorization": f"Bearer {token}",
+        headers={"Authorization": f"Bearer {token.strip()}",
                  "Content-Type": "application/json",
                  "User-Agent": "pr-tracker"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        data = json.load(r)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            data = json.load(r)
+    except urllib.error.HTTPError as exc:
+        # Never include the token or request headers in error messages.
+        if exc.code in (403, 429):
+            retry = exc.headers.get("Retry-After") if exc.headers else None
+            wait = f" Retry after {retry} seconds." if retry else ""
+            raise RuntimeError(
+                f"GitHub API rate limit hit (HTTP {exc.code}).{wait} "
+                "Wait a bit and try again.") from None
+        if exc.code == 401:
+            raise RuntimeError(
+                "GitHub rejected the token (HTTP 401). Check that "
+                "GITHUB_TOKEN is set to a valid token.") from None
+        raise RuntimeError(
+            f"GitHub API request failed (HTTP {exc.code}).") from None
+    except (ValueError, UnicodeDecodeError):
+        raise RuntimeError(
+            "GitHub API returned an unreadable response.") from None
+    if not isinstance(data, dict):
+        raise RuntimeError("GitHub API returned an unreadable response.")
     if data.get("errors"):
-        raise RuntimeError(data["errors"][0]["message"])
+        first = data["errors"][0] if isinstance(data["errors"], list) else {}
+        message = (first.get("message") if isinstance(first, dict) else None)
+        raise RuntimeError(message or "GitHub API returned an error.")
     return data.get("data") or {}
+
+
+def _repo_from_url(url):
+    parts = url.split("github.com/", 1)[-1].split("/")
+    return "/".join(parts[:2]) if len(parts) >= 2 else "unknown/unknown"
 
 
 def fetch_counts(author: str, token: str | None = None):
@@ -91,8 +124,8 @@ def fetch_counts(author: str, token: str | None = None):
     data = _graphql(token, COUNT_QUERY, {
         "merged": f"is:pr is:merged author:{author}",
         "closed": f"is:pr is:closed is:unmerged author:{author}"})
-    return {"merged": (data.get("merged") or {}).get("issueCount", 0),
-            "closed_unmerged": (data.get("closed") or {}).get("issueCount", 0)}
+    return {"merged": (data.get("merged") or {}).get("issueCount") or 0,
+            "closed_unmerged": (data.get("closed") or {}).get("issueCount") or 0}
 
 
 def fetch(author: str, token: str | None = None):
@@ -110,7 +143,10 @@ def fetch(author: str, token: str | None = None):
                         {"q": f"is:pr is:open author:{author}", "after": after})
         search = data.get("search") or {}
         for n in search.get("nodes") or []:
-            if not n or n.get("url") in seen:
+            if not n or not n.get("url") or n["url"] in seen:
+                continue
+            updated = _parse_dt(n.get("updatedAt")) or _parse_dt(n.get("createdAt"))
+            if updated is None:
                 continue
             seen.add(n["url"])
             rollup = None
@@ -118,10 +154,13 @@ def fetch(author: str, token: str | None = None):
             if nodes and nodes[0]:
                 commit = nodes[0].get("commit") or {}
                 rollup = (commit.get("statusCheckRollup") or {}).get("state")
+            repo = ((n.get("repository") or {}).get("nameWithOwner")
+                    or _repo_from_url(n["url"]))
             prs.append(PullRequest(
-                n["repository"]["nameWithOwner"], n["number"], n["title"],
-                n["url"], _parse_dt(n["updatedAt"]),
-                n["isDraft"], n["comments"]["totalCount"],
+                repo, n.get("number") or 0, n.get("title") or "",
+                n["url"], updated,
+                bool(n.get("isDraft")),
+                (n.get("comments") or {}).get("totalCount") or 0,
                 n.get("reviewDecision"), rollup,
                 author=((n.get("author") or {}).get("login") or author),
                 created_at=_parse_dt(n.get("createdAt")),
