@@ -58,14 +58,47 @@ def _parse_dt(value):
     except ValueError:
         return None
 
+def _as_dict(value):
+    return value if isinstance(value, dict) else {}
+
+
+def _as_list(value):
+    return value if isinstance(value, list) else []
+
+
+def _as_int(value, default=0):
+    """Coerce an API numeric field; junk becomes the default, never a crash
+    later in status or merge-probability comparisons."""
+    if isinstance(value, bool):
+        return default
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return int(value)
+    if isinstance(value, str):
+        try:
+            return int(value.strip())
+        except ValueError:
+            return default
+    return default
+
+
+def _as_str(value, default=""):
+    return value if isinstance(value, str) else default
+
+
+def _as_opt_str(value):
+    return value if isinstance(value, str) and value else None
+
 
 def _first_response(node, author):
     times = []
+    node = _as_dict(node)
     for key, field in (("commentsList", "createdAt"), ("reviews", "submittedAt")):
-        for item in ((node.get(key) or {}).get("nodes") or []):
-            if not item:
+        for item in _as_list(_as_dict(node.get(key)).get("nodes")):
+            if not isinstance(item, dict):
                 continue
-            login = ((item.get("author") or {}).get("login") or "")
+            login = _as_str(_as_dict(item.get("author")).get("login"))
             if login.lower() == author.lower() or login.endswith("[bot]"):
                 continue
             when = _parse_dt(item.get(field))
@@ -106,11 +139,14 @@ def _graphql(token, query, variables):
     if data.get("errors"):
         first = data["errors"][0] if isinstance(data["errors"], list) else {}
         message = (first.get("message") if isinstance(first, dict) else None)
-        raise RuntimeError(message or "GitHub API returned an error.")
-    return data.get("data") or {}
+        raise RuntimeError(message if isinstance(message, str) and message
+                           else "GitHub API returned an error.")
+    return _as_dict(data.get("data"))
 
 
 def _repo_from_url(url):
+    if not isinstance(url, str):
+        return "unknown/unknown"
     parts = url.split("github.com/", 1)[-1].split("/")
     return "/".join(parts[:2]) if len(parts) >= 2 else "unknown/unknown"
 
@@ -124,8 +160,9 @@ def fetch_counts(author: str, token: str | None = None):
     data = _graphql(token, COUNT_QUERY, {
         "merged": f"is:pr is:merged author:{author}",
         "closed": f"is:pr is:closed is:unmerged author:{author}"})
-    return {"merged": (data.get("merged") or {}).get("issueCount") or 0,
-            "closed_unmerged": (data.get("closed") or {}).get("issueCount") or 0}
+    return {"merged": _as_int(_as_dict(data.get("merged")).get("issueCount")),
+            "closed_unmerged": _as_int(
+                _as_dict(data.get("closed")).get("issueCount"))}
 
 
 def fetch(author: str, token: str | None = None):
@@ -141,36 +178,41 @@ def fetch(author: str, token: str | None = None):
     for _ in range(_MAX_PAGES):
         data = _graphql(token, QUERY,
                         {"q": f"is:pr is:open author:{author}", "after": after})
-        search = data.get("search") or {}
-        for n in search.get("nodes") or []:
-            if not n or not n.get("url") or n["url"] in seen:
+        search = _as_dict(data.get("search"))
+        for n in _as_list(search.get("nodes")):
+            if not isinstance(n, dict):
+                continue
+            url = n.get("url")
+            if not isinstance(url, str) or not url or url in seen:
                 continue
             updated = _parse_dt(n.get("updatedAt")) or _parse_dt(n.get("createdAt"))
             if updated is None:
                 continue
-            seen.add(n["url"])
+            seen.add(url)
             rollup = None
-            nodes = ((n.get("commits") or {}).get("nodes")) or []
-            if nodes and nodes[0]:
-                commit = nodes[0].get("commit") or {}
-                rollup = (commit.get("statusCheckRollup") or {}).get("state")
-            repo = ((n.get("repository") or {}).get("nameWithOwner")
-                    or _repo_from_url(n["url"]))
+            nodes = _as_list(_as_dict(n.get("commits")).get("nodes"))
+            if nodes and isinstance(nodes[0], dict):
+                commit = _as_dict(nodes[0].get("commit"))
+                rollup = _as_opt_str(
+                    _as_dict(commit.get("statusCheckRollup")).get("state"))
+            repo = (_as_str(_as_dict(n.get("repository")).get("nameWithOwner"))
+                    or _repo_from_url(url))
             prs.append(PullRequest(
-                repo, n.get("number") or 0, n.get("title") or "",
-                n["url"], updated,
+                repo, _as_int(n.get("number")), _as_str(n.get("title")),
+                url, updated,
                 bool(n.get("isDraft")),
-                (n.get("comments") or {}).get("totalCount") or 0,
-                n.get("reviewDecision"), rollup,
-                author=((n.get("author") or {}).get("login") or author),
+                _as_int(_as_dict(n.get("comments")).get("totalCount")),
+                _as_opt_str(n.get("reviewDecision")), rollup,
+                author=(_as_str(_as_dict(n.get("author")).get("login"))
+                        or author),
                 created_at=_parse_dt(n.get("createdAt")),
                 first_response_at=_first_response(n, author),
-                additions=n.get("additions") or 0,
-                deletions=n.get("deletions") or 0,
-                changed_files=n.get("changedFiles") or 0,
-                mergeable=n.get("mergeable")))
-        page = search.get("pageInfo") or {}
-        if not page.get("hasNextPage") or not page.get("endCursor"):
+                additions=_as_int(n.get("additions")),
+                deletions=_as_int(n.get("deletions")),
+                changed_files=_as_int(n.get("changedFiles")),
+                mergeable=_as_opt_str(n.get("mergeable"))))
+        page = _as_dict(search.get("pageInfo"))
+        if not page.get("hasNextPage") or not isinstance(page.get("endCursor"), str):
             break
         after = page["endCursor"]
     return prs

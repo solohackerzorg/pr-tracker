@@ -2,18 +2,19 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import urllib.error
 
 from . import __version__
-from .core import (contributor_stats, follow_up_draft, markdown_report,
-                   merge_probability,
-                   pr_to_dict, response_estimate_for, response_estimates,
-                   review_queue, sort_prs, summary, team_stats)
+from .core import (contributor_stats, csv_report, follow_up_draft,
+                   markdown_report, merge_probability, pr_to_dict,
+                   response_estimate_for, response_estimates, review_queue,
+                   sanitize_terminal, sort_prs, summary, team_stats)
 from .github import fetch, fetch_counts, validate_username
 
-STATUSES = ["changes-requested", "checks-failing", "ready", "stale",
-            "no-response", "waiting", "draft"]
+STATUSES = ["changes-requested", "checks-failing", "conflicting", "ready",
+            "stale", "no-response", "waiting", "draft"]
 
 
 def _fmt_hours(hours):
@@ -24,7 +25,7 @@ def _fmt_hours(hours):
     return f"about {hours / 24:.1f}d"
 
 
-def main(argv=None):
+def _run(argv=None):
     p = argparse.ArgumentParser(
         prog="pr-tracker",
         description="PR Tracker Pro: stale, blocked and ready GitHub pull "
@@ -39,6 +40,8 @@ def main(argv=None):
     fmt.add_argument("--json", action="store_true", help="Output JSON")
     fmt.add_argument("--markdown", action="store_true",
                      help="Output a Markdown report for weekly updates")
+    fmt.add_argument("--csv", action="store_true",
+                     help="Output CSV for spreadsheets and weekly tracking")
     p.add_argument("--status", choices=STATUSES,
                    help="Only show one status, for example stale")
     p.add_argument("--queue", action="store_true",
@@ -63,10 +66,10 @@ def main(argv=None):
         counts = {}
         for author in authors:
             by_author[author] = sort_prs(fetch(author))
-            if args.stats:
+            if args.stats and not (args.markdown or args.csv):
                 counts[author] = fetch_counts(author)
     except (ValueError, RuntimeError, urllib.error.URLError, TimeoutError) as exc:
-        print(f"pr-tracker: {exc}", file=sys.stderr)
+        print(f"pr-tracker: {sanitize_terminal(exc)}", file=sys.stderr)
         return 2
 
     all_prs = sort_prs([pr for prs in by_author.values() for pr in prs])
@@ -87,6 +90,10 @@ def main(argv=None):
         stats[author] = contributor_stats(prs, c.get("merged"),
                                           c.get("closed_unmerged"))
 
+    if args.csv:
+        print(csv_report(shown), end="")
+        return 0
+
     if args.markdown:
         print(markdown_report(authors, all_prs, shown,
                               follow_ups=args.follow_ups), end="")
@@ -106,13 +113,13 @@ def main(argv=None):
         print(json.dumps(payload, indent=2))
         return 0
 
-    label = ", ".join(authors)
+    label = ", ".join(sanitize_terminal(a) for a in authors)
     print(f"Open PRs for {label}: {len(all_prs)}"
           + (f" (showing {len(shown)})" if len(shown) != len(all_prs) else ""))
     print("Summary:", ", ".join(f"{k}={v}" for k, v in sorted(summary(all_prs).items())) or "none")
     for author in authors:
         s = stats[author]
-        line = (f"{author}: open={s['open']} repos={s['repos']} "
+        line = (f"{sanitize_terminal(author)}: open={s['open']} repos={s['repos']} "
                 f"alerts={s['stale_alerts']} queue={s['in_review_queue']} "
                 f"avg_merge_probability={s['avg_merge_probability']} "
                 f"median_first_response={_fmt_hours(s['median_first_response_hours'])}"
@@ -131,18 +138,34 @@ def main(argv=None):
         prob = merge_probability(x)
         est = response_estimate_for(x, estimates)
         alert = f" alert={x.stale_alert}" if x.stale_alert != "none" else ""
-        who = f" @{x.author}" if len(by_author) > 1 and x.author else ""
-        print(f"[{x.status:17}] {x.repo}#{x.number} ({x.age_days}d quiet){who} {x.title}\n"
+        who = (f" @{sanitize_terminal(x.author)}"
+               if len(by_author) > 1 and x.author else "")
+        print(f"[{x.status:17}] {sanitize_terminal(x.repo)}#{x.number} "
+              f"({x.age_days}d quiet){who} {sanitize_terminal(x.title)}\n"
               f"  merge_probability={prob['score']}% ({prob['label']}) "
               f"maintainer_response={_fmt_hours(est['median_hours'])} "
-              f"[{est['basis']}]{alert}"
+              f"[{sanitize_terminal(est['basis'])}]{alert}"
               + (f" follow_up_from={x.next_follow_up}" if x.next_follow_up else "")
-              + f"\n  {x.url}")
+              + f"\n  {sanitize_terminal(x.url)}")
         if args.follow_ups:
             print("  --- follow-up draft ---")
             for line in follow_up_draft(x).splitlines():
-                print(f"  {line}")
+                print(f"  {sanitize_terminal(line)}")
     return 0
+
+
+def main(argv=None):
+    try:
+        return _run(argv)
+    except BrokenPipeError:
+        # Piping into `head` closed stdout early; exit quietly instead of
+        # dumping a traceback.
+        try:
+            devnull = os.open(os.devnull, os.O_WRONLY)
+            os.dup2(devnull, sys.stdout.fileno())
+        except Exception:
+            pass
+        return 0
 
 
 if __name__ == "__main__":

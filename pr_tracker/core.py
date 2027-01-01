@@ -1,8 +1,31 @@
 from __future__ import annotations
 
+import csv
+import html
+import io
+import re
 import statistics
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+from urllib.parse import quote, urlparse
+
+# C0/C1 control characters (including ESC) in PR titles, repo names or API
+# error messages could inject ANSI/OSC terminal escape sequences and spoof
+# or recolour the user's terminal. Strip them from anything printed.
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+# Whole escape sequences first (OSC hyperlinks/titles, CSI colours/cursor),
+# so no readable "[31m" debris is left behind either.
+_ESCAPE_RE = re.compile(
+    r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\|$)"
+    r"|\x1b\[[0-?]*[ -/]*[@-~]"
+    r"|\x9b[0-?]*[ -/]*[@-~]"
+    r"|\x1b[@-Z\\-_]")
+
+
+def sanitize_terminal(text) -> str:
+    """Remove terminal control/escape sequences from external text."""
+    text = str(text).replace("\r", " ").replace("\n", " ").replace("\t", " ")
+    return _CONTROL_RE.sub("", _ESCAPE_RE.sub("", text))
 
 
 def _aware(value: datetime) -> datetime:
@@ -53,6 +76,8 @@ class PullRequest:
             return "changes-requested"
         if self.checks in {"FAILURE", "ERROR"}:
             return "checks-failing"
+        if self.mergeable == "CONFLICTING":
+            return "conflicting"
         if self.review_decision == "APPROVED" and self.checks not in {"PENDING", "EXPECTED"}:
             return "ready"
         if self.age_days >= 7:
@@ -66,7 +91,7 @@ class PullRequest:
         """none | watch | stale | critical. Drafts never alert."""
         if self.draft:
             return "none"
-        if self.status in {"changes-requested", "checks-failing"}:
+        if self.status in {"changes-requested", "checks-failing", "conflicting"}:
             return "critical" if self.age_days >= 3 else "watch"
         if self.age_days >= 21:
             return "critical"
@@ -79,7 +104,7 @@ class PullRequest:
     @property
     def next_follow_up(self) -> str | None:
         """Suggested follow-up date (ISO). None when action is on the author."""
-        if self.status in {"changes-requested", "checks-failing", "draft"}:
+        if self.status in {"changes-requested", "checks-failing", "conflicting", "draft"}:
             return None
         wait = 3 if self.status == "ready" else 7
         due = _aware(self.updated_at) + timedelta(days=wait)
@@ -87,8 +112,9 @@ class PullRequest:
 
 
 def priority(pr: PullRequest) -> int:
-    order = {"changes-requested": 0, "checks-failing": 1, "ready": 2,
-             "stale": 3, "no-response": 4, "waiting": 5, "draft": 6}
+    order = {"changes-requested": 0, "checks-failing": 1, "conflicting": 2,
+             "ready": 3, "stale": 4, "no-response": 5, "waiting": 6,
+             "draft": 7}
     return order[pr.status]
 
 
@@ -248,6 +274,10 @@ def follow_up_draft(pr: PullRequest) -> str:
         body = ("Hi, thanks for the approval on this one. It looks ready to merge "
                 "whenever you have a moment. Happy to rebase if anything has moved "
                 "since the review.")
+    elif pr.status == "conflicting":
+        body = ("Hi, this PR currently has merge conflicts with the base "
+                "branch, so I will rebase it and push an update. Flagging "
+                "here in case the conflicting changes need a second look.")
     elif pr.status == "changes-requested":
         body = ("Hi, I have pushed updates addressing the requested changes. "
                 "Could you take another look when you get a chance? "
@@ -287,21 +317,60 @@ def pr_to_dict(pr: PullRequest, estimates: dict | None = None) -> dict:
 
 
 def _md_cell(text) -> str:
-    return str(text).replace("|", "\\|").replace("\r", " ").replace("\n", " ")
+    # Escape backslash first so a title like a\|b cannot smuggle a bare
+    # pipe that breaks the table cell, then HTML-escape so <...> in a
+    # title cannot inject markup into rendered Markdown.
+    clean = sanitize_terminal(text).replace("\\", "\\\\").replace("|", "\\|")
+    return html.escape(clean, quote=False)
+
+
+def _md_link_text(text) -> str:
+    clean = sanitize_terminal(text).replace("\\", "\\\\")
+    clean = clean.replace("[", "\\[").replace("]", "\\]").replace("|", "\\|")
+    return html.escape(clean, quote=False)
+
+
+def _md_link_destination(url) -> str | None:
+    """Safe Markdown link destination, or None to render plain text.
+
+    Only http(s) URLs are linked (a javascript: URL from a malformed API
+    payload must never become clickable), and characters that could end
+    the destination early or hijack the link are percent-encoded.
+    """
+    url = sanitize_terminal(url).strip()
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return None
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return None
+    return quote(url, safe=":/?#[]@!$&\'*+,;=~%-._")
+
+
+def _md_draft(text) -> str:
+    """Escape a follow-up draft for embedding in a Markdown report."""
+    lines = []
+    for line in str(text).splitlines():
+        clean = sanitize_terminal(line).replace("\\", "\\\\")
+        clean = clean.replace("[", "\\[").replace("]", "\\]").replace("`", "\\`")
+        lines.append(html.escape(clean, quote=False))
+    return "\n".join(lines)
 
 
 def markdown_report(authors, all_prs, shown, follow_ups: bool = False) -> str:
     """Markdown report for weekly updates, wikis and chat posts.
 
     `all_prs` drives the summary counts; `shown` is the (possibly filtered)
-    list rendered in the table. Titles are escaped so a pipe or newline in
-    a PR title cannot break the table.
+    list rendered in the table. Titles are escaped so a pipe, backslash,
+    newline or HTML in a PR title cannot break the table or inject markup,
+    and only http(s) URLs become links.
     """
     counts = summary(all_prs)
     lines = [
         "# PR Tracker report",
         "",
-        f"Open pull requests for {', '.join(authors)}: **{len(all_prs)}**"
+        f"Open pull requests for {', '.join(_md_cell(a) for a in authors)}: "
+        f"**{len(all_prs)}**"
         + (f" (showing {len(shown)})" if len(shown) != len(all_prs) else ""),
         "",
         "Summary: " + (", ".join(f"{k}={v}" for k, v in sorted(counts.items()))
@@ -312,8 +381,11 @@ def markdown_report(authors, all_prs, shown, follow_ups: bool = False) -> str:
     ]
     for pr in shown:
         prob = merge_probability(pr)
+        label = _md_link_text(f"{pr.repo}#{pr.number}")
+        destination = _md_link_destination(pr.url)
+        ref = f"[{label}]({destination})" if destination else label
         lines.append(
-            f"| {pr.status} | [{pr.repo}#{pr.number}]({pr.url}) "
+            f"| {pr.status} | {ref} "
             f"| {_md_cell(pr.title)} | {pr.age_days}d "
             f"| {prob['score']}% ({prob['label']}) | {pr.stale_alert} |")
     if not shown:
@@ -325,6 +397,51 @@ def markdown_report(authors, all_prs, shown, follow_ups: bool = False) -> str:
     if follow_ups and shown:
         lines += ["", "## Follow-up drafts", ""]
         for pr in shown:
-            lines += [f"### {pr.repo}#{pr.number}", "",
-                      follow_up_draft(pr), ""]
+            lines += [f"### {_md_link_text(pr.repo)}#{pr.number}", "",
+                      _md_draft(follow_up_draft(pr)), ""]
     return "\n".join(lines) + "\n"
+
+
+CSV_COLUMNS = ["author", "repo", "number", "title", "status", "age_days",
+               "open_days", "comments", "draft", "review_decision",
+               "checks", "stale_alert", "next_follow_up",
+               "merge_probability_score", "merge_probability_label", "url"]
+
+
+def _csv_cell(value):
+    """Neutralise spreadsheet formula injection in external text.
+
+    A PR title like =HYPERLINK(...) or +2+2 must open as text, not as a
+    formula, so cells starting with =, +, -, @, tab or CR (after optional
+    leading spaces) get a leading single quote. Terminal control
+    characters are stripped too.
+    """
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return value
+    text = sanitize_terminal(value)
+    if text.lstrip(" \t\r")[:1] in {"=", "+", "-", "@"} or text[:1] in {"\t", "\r"}:
+        return "'" + text
+    return text
+
+
+def csv_report(shown) -> str:
+    """CSV export for spreadsheets and weekly tracking.
+
+    Respects whatever filtering produced `shown`. Proper csv-module
+    quoting plus a formula-injection guard on every text cell.
+    """
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(CSV_COLUMNS)
+    for pr in shown:
+        prob = merge_probability(pr)
+        writer.writerow([_csv_cell(v) for v in (
+            pr.author, pr.repo, pr.number, pr.title, pr.status,
+            pr.age_days, pr.open_days, pr.comments, pr.draft,
+            pr.review_decision, pr.checks, pr.stale_alert,
+            pr.next_follow_up, prob["score"], prob["label"], pr.url)])
+    return buffer.getvalue()

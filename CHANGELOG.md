@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.2.0
+
+- New `--csv` export for spreadsheets and weekly tracking. It respects the
+  status, queue and alerts filters, uses proper CSV quoting, and guards
+  against spreadsheet formula injection: cells starting with `=`, `+`, `-`
+  or `@` (a crafted PR title, repo or author) are prefixed with a single
+  quote so they open as text, never as a formula. `--csv`, `--json` and
+  `--markdown` are mutually exclusive.
+- Approved pull requests with merge conflicts are no longer classified as
+  `ready`. They get their own `conflicting` status (filter with
+  `--status conflicting`), leave the review queue, raise a stale alert,
+  and their follow-up draft talks about rebasing instead of merging.
+- Terminal escape injection fixed: ANSI/OSC escape sequences and control
+  characters in PR titles, repo names, URLs, authors and API error
+  messages are stripped before printing, so a crafted title cannot spoof
+  or recolour your terminal.
+- Markdown export hardening: backslashes are escaped before pipes, HTML
+  in titles is escaped, follow-up drafts are escaped, and only http(s)
+  URLs become links with link-breaking characters percent-encoded.
+- Malformed API payloads no longer crash the fetch: non-object nodes,
+  string numbers and counts, and wrong-typed fields are coerced or
+  skipped.
+- Web demo: only https github.com URLs become clickable links (no
+  `javascript:` hrefs), invalid dates no longer show `NaNd`, bot and
+  author approvals no longer count towards `ready`, and a missing merged
+  total shows as unknown instead of 0. Honest-limits copy now notes that
+  merge conflicts are CLI-only.
+- `--stats` is no longer fetched (and wasted) under `--markdown` or
+  `--csv`, and piping output into `head` exits quietly instead of
+  dumping a BrokenPipeError traceback.
+
 ## 1.1.0
 
 - New `--markdown` report export for weekly contributor updates, wikis and

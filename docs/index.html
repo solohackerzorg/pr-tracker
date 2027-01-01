@@ -195,7 +195,7 @@ table.team th{color:var(--dim);font-weight:600;text-transform:uppercase;font-siz
 <header>
   <a class="brand" href="./">
     <img src="favicon.svg" alt="PR Tracker logo">
-    <span><b>PR<span>Tracker</span>_</b> <span class="pro">PRO</span><small>github pull request radar</small></span>
+    <span><b>PR<span>Tracker</span>_</b> <span class="pro">PRO</span><small>github pull request radar · v1.2.0</small></span>
   </a>
   <nav>
     <a href="https://github.com/solohackerzorg/pr-tracker" target="_blank" rel="noopener">github repo</a>
@@ -238,20 +238,21 @@ table.team th{color:var(--dim);font-weight:600;text-transform:uppercase;font-siz
 <section class="note">
   <h2 data-i="honest_h">[ honest limits of the browser version ]</h2>
   <p data-i="honest1">This page talks to the public GitHub API from your browser, no token and no server in between. GitHub allows about 60 unauthenticated requests per hour from one IP, so review status is checked for up to 15 pull requests per scan. The rest are grouped by draft state, age and comments.</p>
-  <p data-i="honest2">Merge probability is a heuristic from visible signals (review, quiet time, discussion), never a prediction or guarantee. Maintainer response estimates in the browser use first-review times from the checked sample and show the sample size; with no sample they honestly say unknown. Failing CI checks are not shown here because the browser API cannot read the check rollup without a token. The CLI reads checks, comments and reviews for every PR.</p>
+  <p data-i="honest2">Merge probability is a heuristic from visible signals (review, quiet time, discussion), never a prediction or guarantee. Maintainer response estimates in the browser use first-review times from the checked sample and show the sample size; with no sample they honestly say unknown. Failing CI checks and merge conflicts are not shown here because the browser API cannot read the check rollup or mergeable state without a token, so an approved PR with conflicts can still look ready here. The CLI reads checks, conflicts, comments and reviews for every PR, and can export CSV with --csv for spreadsheets.</p>
   <pre class="cli">git clone https://github.com/solohackerzorg/pr-tracker.git
 cd pr-tracker
 pip install .
 export GITHUB_TOKEN="your-token"
 pr-tracker solohackerzorg
 pr-tracker solohackerzorg --status stale
-pr-tracker alice bob --queue --follow-ups --stats</pre>
+pr-tracker alice bob --queue --follow-ups --stats
+pr-tracker solohackerzorg --csv &gt; weekly-prs.csv</pre>
 </section>
 
 <footer>
   <div>$ whoami</div>
   <div><b>Muhammad Naseer</b> · ASTRIV · <a href="https://github.com/solohackerzorg" target="_blank" rel="noopener">github.com/solohackerzorg</a></div>
-  <div data-i="foot">PR Tracker is open source under the MIT license. Data comes live from api.github.com, nothing is stored.</div>
+  <div data-i="foot">PR Tracker v1.2.0 is open source under the MIT license. Data comes live from api.github.com, nothing is stored.</div>
 </footer>
 </div>
 <script>
@@ -263,7 +264,16 @@ let lastResult = null;
 
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function log(html){$("log").innerHTML=html;}
-function ageDays(iso){return Math.max(0,Math.floor((Date.now()-new Date(iso).getTime())/86400000));}
+function safeUrl(url){
+  // Only https github.com links become clickable; a javascript: or other
+  // scheme from a malformed API payload renders as a dead link.
+  try{const u=new URL(String(url));return u.protocol==="https:"&&u.hostname==="github.com"?u.href:"#";}
+  catch(e){return "#";}
+}
+function ageDays(iso){
+  const days=Math.floor((Date.now()-new Date(iso).getTime())/86400000);
+  return Number.isFinite(days)?Math.max(0,days):0;
+}
 function classify(pr){
   if(pr.draft)return "draft";
   if(pr.review==="CHANGES_REQUESTED")return "changes-requested";
@@ -342,12 +352,12 @@ async function scanUser(user,reviewBudget){
   for(let page=1;page<=10;page++){
     const data=await gh(`/search/issues?q=${q}&per_page=100&page=${page}&sort=updated&order=desc`);
     const seenUrls=new Set(items.map(it=>it.html_url));
-    items=items.concat((data.items||[]).filter(it=>!seenUrls.has(it.html_url)));
+    items=items.concat((Array.isArray(data.items)?data.items:[]).filter(it=>it&&!seenUrls.has(it.html_url)));
     if(!data.items||data.items.length<100||items.length>=(data.total_count||0))break;
   }
   const prs=items.map(it=>({
     author:user,
-    repo:it.repository_url.split("/repos/")[1]||"",
+    repo:String(it.repository_url||"").split("/repos/")[1]||"",
     number:it.number,title:it.title,url:it.html_url,
     draft:!!it.draft,comments:it.comments||0,
     age:ageDays(it.updated_at),openDays:ageDays(it.created_at),
@@ -357,8 +367,8 @@ async function scanUser(user,reviewBudget){
   try{
     const mq=encodeURIComponent(`is:pr is:merged author:${user}`);
     const mdata=await gh(`/search/issues?q=${mq}&per_page=10&sort=updated&order=desc`);
-    merged={total:mdata.total_count||0,items:(mdata.items||[]).map(it=>({
-      author:user,repo:it.repository_url.split("/repos/")[1]||"",
+    merged={total:typeof mdata.total_count==="number"?mdata.total_count:null,items:(Array.isArray(mdata.items)?mdata.items:[]).map(it=>({
+      author:user,repo:String(it.repository_url||"").split("/repos/")[1]||"",
       number:it.number,title:it.title,url:it.html_url,comments:it.comments||0,
       mergedDate:it.closed_at?it.closed_at.slice(0,10):""}))};
   }catch(e){}
@@ -368,11 +378,13 @@ async function scanUser(user,reviewBudget){
       const reviews=await gh(`/repos/${p.repo}/pulls/${p.number}/reviews?per_page=100`);
       const latest={};let first=null;
       for(const rv of reviews){
-        if(!rv.user)continue;
-        if(rv.user.login.toLowerCase()!==user.toLowerCase()&&!rv.user.login.endsWith("[bot]")&&rv.submitted_at){
+        if(!rv.user||typeof rv.user.login!=="string")continue;
+        const isBotOrAuthor=rv.user.login.toLowerCase()===user.toLowerCase()||rv.user.login.endsWith("[bot]");
+        if(!isBotOrAuthor&&rv.submitted_at){
           const when=new Date(rv.submitted_at).getTime();
           if(first===null||when<first)first=when;
         }
+        if(isBotOrAuthor)continue;
         if(rv.state==="DISMISSED")delete latest[rv.user.login];
         else if(rv.state==="APPROVED"||rv.state==="CHANGES_REQUESTED")latest[rv.user.login]=rv.state;
       }
@@ -418,7 +430,7 @@ function prCard(p,estimates,showAuthor){
   const alert=p.alert!=="none"?`<span class="alert ${p.alert==="critical"?"critical":""}">${esc(p.alert)} alert</span>`:"";
   return `<div class="pr">
     <span class="repo">${esc(p.repo)}#${p.number}</span>
-    <span class="pr-main"><a href="${esc(p.url)}" target="_blank" rel="noopener"><span class="title">${esc(p.title)}</span></a>
+    <span class="pr-main"><a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener"><span class="title">${esc(p.title)}</span></a>
     <span class="meta" style="display:block">${showAuthor?"@"+esc(p.author)+" · ":""}updated ${p.age}d ago · open ${p.openDays}d · ${p.comments} comment${p.comments===1?"":"s"}</span>
     <span class="prob"><span class="bar ${p.probability.label==="low"?"low":""}"><i style="width:${p.probability.score}%"></i></span>
     merge probability ${p.probability.score}% (${p.probability.label}, heuristic) · maintainer response ${esc(fmtHours(est.hours))} [${esc(est.basis)}]</span></span>
@@ -474,7 +486,7 @@ function render(){
   if(mergedItems.length){
     html+=`<section class="group g-merged"><div class="group-head"><h2>[ recently merged ]</h2><span class="count">${mergedTotal}</span><p>the ones that landed. latest first.</p></div>`;
     for(const p of mergedItems){
-      html+=`<a class="pr" href="${esc(p.url)}" target="_blank" rel="noopener">
+      html+=`<a class="pr" href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener">
         <span class="repo">${esc(p.repo)}#${p.number}</span>
         <span><span class="title">${esc(p.title)}</span>
         <span class="meta" style="display:block">${users.length>1?"@"+esc(p.author)+" · ":""}merged ${esc(p.mergedDate)} · ${p.comments} comments</span></span>

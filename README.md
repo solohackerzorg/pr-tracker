@@ -30,7 +30,7 @@ PR Tracker solves this problem from your terminal. Give it a GitHub username and
 
 - Tracks open GitHub pull requests for any username across all public repositories
 - Sorts pull requests by action priority, then by age
-- Detects changes requested, failing checks, approved, stale, no response, waiting, and draft states
+- Detects changes requested, failing checks, merge conflicts, approved, stale, no response, waiting, and draft states
 - Filter output by status, for example only stale pull requests
 - JSON output for scripts, dashboards, and automation
 - Uses the official GitHub GraphQL API, no web scraping
@@ -45,6 +45,8 @@ PR Tracker solves this problem from your terminal. Give it a GitHub username and
 - **Pro:** polite follow-up draft generator, copied or printed for review, never posted automatically
 - **Pro:** team view for several usernames at once, in the CLI and the web demo
 - **Pro:** Markdown report export (`--markdown`) for weekly contributor updates, wikis and chat posts
+- **Pro:** CSV export (`--csv`) for spreadsheets and weekly tracking, with a spreadsheet formula-injection guard on titles, repos and authors
+- Approved PRs with merge conflicts get their own `conflicting` status instead of looking ready to merge
 - English only, with a proper logo, favicon and social preview
 
 ## Pull request statuses explained
@@ -55,11 +57,12 @@ PR Tracker assigns exactly one status to every open pull request. Drafts are alw
 | --- | --- | --- |
 | 1 | `changes-requested` | A reviewer requested changes. This needs your action first. |
 | 2 | `checks-failing` | The latest commit has failing or errored status checks. |
-| 3 | `ready` | The pull request is approved, checks are not still running, and it looks ready to merge. |
-| 4 | `stale` | No update for seven days or more. |
-| 5 | `no-response` | Zero comments and no update for three days or more. |
-| 6 | `waiting` | Open and recently active, waiting on reviewers. |
-| 7 | `draft` | Draft pull request, not yet ready for review. |
+| 3 | `conflicting` | The pull request has merge conflicts with its base branch and needs a rebase, even if it is approved. |
+| 4 | `ready` | The pull request is approved, checks are not still running, it has no merge conflicts, and it looks ready to merge. |
+| 5 | `stale` | No update for seven days or more. |
+| 6 | `no-response` | Zero comments and no update for three days or more. |
+| 7 | `waiting` | Open and recently active, waiting on reviewers. |
+| 8 | `draft` | Draft pull request, not yet ready for review. |
 
 ## Installation
 
@@ -105,7 +108,7 @@ Show only stale pull requests that have not been updated in seven days:
 pr-tracker <github-username> --status stale
 ```
 
-The `--status` filter accepts any status name: `changes-requested`, `checks-failing`, `ready`, `stale`, `no-response`, `waiting`, or `draft`.
+The `--status` filter accepts any status name: `changes-requested`, `checks-failing`, `conflicting`, `ready`, `stale`, `no-response`, `waiting`, or `draft`.
 
 Get JSON output for scripts, dashboards, and automation:
 
@@ -118,6 +121,12 @@ Markdown report for a weekly update, wiki or chat post (respects the `--status`,
 ```bash
 pr-tracker <github-username> --markdown > weekly-pr-report.md
 pr-tracker --version
+```
+
+CSV export for a spreadsheet or weekly tracking sheet (respects the `--status`, `--queue` and `--alerts` filters, and titles starting with `=`, `+`, `-` or `@` are neutralised so they cannot run as spreadsheet formulas):
+
+```bash
+pr-tracker <github-username> --csv > weekly-prs.csv
 ```
 
 Team view with the review queue, follow-up drafts and contributor stats:
@@ -155,7 +164,7 @@ The `d quiet` number is how many days have passed since the pull request was las
 
 ## How it works
 
-PR Tracker searches the GitHub GraphQL API for open pull requests by the given author, paging through every result. For each pull request it reads the repository, number, title, URL, draft state, last update time, comment count, review decision, and the status check rollup of the latest commit. It then classifies each pull request into one action status and sorts the list so the pull requests that need you most come first. All open pull requests are returned (GitHub search itself caps at 1,000 results).
+PR Tracker searches the GitHub GraphQL API for open pull requests by the given author, paging through every result. For each pull request it reads the repository, number, title, URL, draft state, last update time, comment count, review decision, mergeable state, and the status check rollup of the latest commit. It then classifies each pull request into one action status and sorts the list so the pull requests that need you most come first. All open pull requests are returned (GitHub search itself caps at 1,000 results).
 
 Your token is only read from the `GITHUB_TOKEN` environment variable and is only sent to `api.github.com`. Nothing is stored, tracked, or sent anywhere else.
 
@@ -189,7 +198,7 @@ The [live web demo](https://solohackerzorg.github.io/pr-tracker/) needs no token
 
 ### Can I use the output in scripts or dashboards?
 
-Yes. Add `--json` to get machine readable output with repository, number, title, URL, status, age in days, comment count, draft state, review decision, check state, merge probability, stale alert and follow-up draft for every pull request. Add `--markdown` instead for a ready to paste report.
+Yes. Add `--json` to get machine readable output with repository, number, title, URL, status, age in days, comment count, draft state, review decision, check state, merge probability, stale alert and follow-up draft for every pull request. Add `--markdown` instead for a ready to paste report, or `--csv` for a spreadsheet.
 
 ## Development
 
