@@ -13,6 +13,11 @@ from urllib.parse import quote, urlparse
 # error messages could inject ANSI/OSC terminal escape sequences and spoof
 # or recolour the user's terminal. Strip them from anything printed.
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+# Bidi overrides/isolates and direction marks can visually reorder printed
+# text (spoofing which repo or title a line belongs to), U+2028/U+2029 act
+# as line breaks in some terminals, and a stray BOM can hide a leading
+# formula character from the CSV guard. Strip all of them too.
+_BIDI_RE = re.compile("[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 # Whole escape sequences first (OSC hyperlinks/titles, CSI colours/cursor),
 # so no readable "[31m" debris is left behind either.
 _ESCAPE_RE = re.compile(
@@ -25,7 +30,8 @@ _ESCAPE_RE = re.compile(
 def sanitize_terminal(text) -> str:
     """Remove terminal control/escape sequences from external text."""
     text = str(text).replace("\r", " ").replace("\n", " ").replace("\t", " ")
-    return _CONTROL_RE.sub("", _ESCAPE_RE.sub("", text))
+    text = text.replace("\u2028", " ").replace("\u2029", " ")
+    return _BIDI_RE.sub("", _CONTROL_RE.sub("", _ESCAPE_RE.sub("", text)))
 
 
 def _aware(value: datetime) -> datetime:
@@ -108,7 +114,8 @@ class PullRequest:
             return None
         wait = 3 if self.status == "ready" else 7
         due = _aware(self.updated_at) + timedelta(days=wait)
-        return due.date().isoformat()
+        # An overdue follow-up is due today, not on a date in the past.
+        return max(due.date(), datetime.now(timezone.utc).date()).isoformat()
 
 
 def priority(pr: PullRequest) -> int:
@@ -120,6 +127,21 @@ def priority(pr: PullRequest) -> int:
 
 def sort_prs(prs):
     return sorted(prs, key=lambda p: (priority(p), -p.age_days))
+
+
+def filter_by_repo(prs, repos):
+    """Keep PRs in the given repositories (the --repo filter).
+
+    Each entry is either a full ``owner/repo`` name or a bare repository
+    name matching any owner. Matching is case-insensitive. An empty
+    filter keeps everything.
+    """
+    wanted = {str(r).strip().lower() for r in repos if str(r).strip()}
+    if not wanted:
+        return list(prs)
+    return [pr for pr in prs
+            if pr.repo.lower() in wanted
+            or pr.repo.rsplit("/", 1)[-1].lower() in wanted]
 
 
 def summary(prs):
@@ -296,7 +318,13 @@ def follow_up_draft(pr: PullRequest) -> str:
     else:
         body = ("Hi, checking in on this PR. Please let me know if you need "
                 "anything else from my side to move it forward.")
-    return f"[{ref}] {pr.title}\n{body}\n{pr.url}"
+    # The draft is meant to be pasted into a GitHub comment, so a title
+    # containing @someone must not ping them: a zero-width space after
+    # each @ keeps the text readable without creating a mention.
+    # Control/escape characters are stripped for the same reason.
+    title = sanitize_terminal(pr.title).replace("@", "@\u200b")
+    return (f"[{sanitize_terminal(ref)}] {title}\n{body}\n"
+            f"{sanitize_terminal(pr.url)}")
 
 
 def pr_to_dict(pr: PullRequest, estimates: dict | None = None) -> dict:
@@ -321,12 +349,15 @@ def _md_cell(text) -> str:
     # pipe that breaks the table cell, then HTML-escape so <...> in a
     # title cannot inject markup into rendered Markdown.
     clean = sanitize_terminal(text).replace("\\", "\\\\").replace("|", "\\|")
+    # A report pasted into GitHub must not ping people named in a title.
+    clean = clean.replace("@", "\\@")
     return html.escape(clean, quote=False)
 
 
 def _md_link_text(text) -> str:
     clean = sanitize_terminal(text).replace("\\", "\\\\")
     clean = clean.replace("[", "\\[").replace("]", "\\]").replace("|", "\\|")
+    clean = clean.replace("@", "\\@")
     return html.escape(clean, quote=False)
 
 
@@ -352,7 +383,13 @@ def _md_draft(text) -> str:
     lines = []
     for line in str(text).splitlines():
         clean = sanitize_terminal(line).replace("\\", "\\\\")
-        clean = clean.replace("[", "\\[").replace("]", "\\]").replace("`", "\\`")
+        # Escape Markdown structure characters so a multi-line title
+        # cannot inject a heading, quote, list, emphasis or a mention
+        # into the report that embeds this draft.
+        for ch in "[]`#>*_~@":
+            clean = clean.replace(ch, "\\" + ch)
+        clean = re.sub(r"^(\s*)[-+](?=\s)", r"\1\\-", clean)
+        clean = re.sub(r"^(\s*\d+)([.)])(?=\s)", r"\1\\\2", clean)
         lines.append(html.escape(clean, quote=False))
     return "\n".join(lines)
 
@@ -423,7 +460,9 @@ def _csv_cell(value):
     if isinstance(value, (int, float)):
         return value
     text = sanitize_terminal(value)
-    if text.lstrip(" \t\r")[:1] in {"=", "+", "-", "@"} or text[:1] in {"\t", "\r"}:
+    # "|" starts a DDE command in some spreadsheet apps, so it is
+    # guarded alongside the classic =, +, - and @ formula starts.
+    if text.lstrip(" \t\r\ufeff")[:1] in {"=", "+", "-", "@", "|"}:
         return "'" + text
     return text
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import urllib.error
@@ -17,6 +18,7 @@ _USERNAME_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$"
 # GitHub search returns at most 1,000 results; page through all of them
 # instead of silently stopping at the first 100.
 _MAX_PAGES = 10
+_MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 
 QUERY = """
 query($q:String!,$after:String){search(query:$q,type:ISSUE,first:100,after:$after){
@@ -74,13 +76,21 @@ def _as_int(value, default=0):
     if isinstance(value, int):
         return value
     if isinstance(value, float):
-        return int(value)
+        # json.loads accepts Infinity/NaN by default; int() on those
+        # raises instead of coercing, so treat them as junk.
+        return int(value) if math.isfinite(value) else default
     if isinstance(value, str):
         try:
             return int(value.strip())
         except ValueError:
             return default
     return default
+
+
+def _as_count(value):
+    """Non-negative count: negative API values are junk, not data, and
+    would otherwise corrupt status, alerts and merge-rate maths."""
+    return max(0, _as_int(value))
 
 
 def _as_str(value, default=""):
@@ -116,7 +126,14 @@ def _graphql(token, query, variables):
                  "User-Agent": "pr-tracker"})
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
-            data = json.load(r)
+            # Cap the body so a broken or hostile endpoint cannot exhaust
+            # memory with an endless response. Real search pages are far
+            # below this.
+            raw = r.read(_MAX_RESPONSE_BYTES + 1)
+        if len(raw) > _MAX_RESPONSE_BYTES:
+            raise RuntimeError(
+                "GitHub API returned an oversized response.")
+        data = json.loads(raw)
     except urllib.error.HTTPError as exc:
         # Never include the token or request headers in error messages.
         if exc.code in (403, 429):
@@ -160,8 +177,8 @@ def fetch_counts(author: str, token: str | None = None):
     data = _graphql(token, COUNT_QUERY, {
         "merged": f"is:pr is:merged author:{author}",
         "closed": f"is:pr is:closed is:unmerged author:{author}"})
-    return {"merged": _as_int(_as_dict(data.get("merged")).get("issueCount")),
-            "closed_unmerged": _as_int(
+    return {"merged": _as_count(_as_dict(data.get("merged")).get("issueCount")),
+            "closed_unmerged": _as_count(
                 _as_dict(data.get("closed")).get("issueCount"))}
 
 
@@ -198,21 +215,23 @@ def fetch(author: str, token: str | None = None):
             repo = (_as_str(_as_dict(n.get("repository")).get("nameWithOwner"))
                     or _repo_from_url(url))
             prs.append(PullRequest(
-                repo, _as_int(n.get("number")), _as_str(n.get("title")),
+                repo, _as_count(n.get("number")), _as_str(n.get("title")),
                 url, updated,
                 bool(n.get("isDraft")),
-                _as_int(_as_dict(n.get("comments")).get("totalCount")),
+                _as_count(_as_dict(n.get("comments")).get("totalCount")),
                 _as_opt_str(n.get("reviewDecision")), rollup,
                 author=(_as_str(_as_dict(n.get("author")).get("login"))
                         or author),
                 created_at=_parse_dt(n.get("createdAt")),
                 first_response_at=_first_response(n, author),
-                additions=_as_int(n.get("additions")),
-                deletions=_as_int(n.get("deletions")),
-                changed_files=_as_int(n.get("changedFiles")),
+                additions=_as_count(n.get("additions")),
+                deletions=_as_count(n.get("deletions")),
+                changed_files=_as_count(n.get("changedFiles")),
                 mergeable=_as_opt_str(n.get("mergeable"))))
         page = _as_dict(search.get("pageInfo"))
         if not page.get("hasNextPage") or not isinstance(page.get("endCursor"), str):
             break
+        if page["endCursor"] == after:
+            break  # cursor not advancing; do not refetch the same page
         after = page["endCursor"]
     return prs

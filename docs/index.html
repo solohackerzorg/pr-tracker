@@ -168,6 +168,8 @@ footer b{color:var(--muted)}
   .cmdline input{flex-basis:60%}
   .run{flex:1}
   .pr{flex-wrap:wrap}
+  .pr .repo{white-space:normal;word-break:break-all}
+  .pr-main{min-width:0}
   .pr .age{margin-left:0}
 }
 
@@ -195,7 +197,7 @@ table.team th{color:var(--dim);font-weight:600;text-transform:uppercase;font-siz
 <header>
   <a class="brand" href="./">
     <img src="favicon.svg" alt="PR Tracker logo">
-    <span><b>PR<span>Tracker</span>_</b> <span class="pro">PRO</span><small>github pull request radar · v1.2.0</small></span>
+    <span><b>PR<span>Tracker</span>_</b> <span class="pro">PRO</span><small>github pull request radar · v1.3.0</small></span>
   </a>
   <nav>
     <a href="https://github.com/solohackerzorg/pr-tracker" target="_blank" rel="noopener">github repo</a>
@@ -246,13 +248,14 @@ export GITHUB_TOKEN="your-token"
 pr-tracker solohackerzorg
 pr-tracker solohackerzorg --status stale
 pr-tracker alice bob --queue --follow-ups --stats
-pr-tracker solohackerzorg --csv &gt; weekly-prs.csv</pre>
+pr-tracker solohackerzorg --csv &gt; weekly-prs.csv
+pr-tracker solohackerzorg --repo solohackerzorg/pr-tracker</pre>
 </section>
 
 <footer>
   <div>$ whoami</div>
   <div><b>Muhammad Naseer</b> · ASTRIV · <a href="https://github.com/solohackerzorg" target="_blank" rel="noopener">github.com/solohackerzorg</a></div>
-  <div data-i="foot">PR Tracker v1.2.0 is open source under the MIT license. Data comes live from api.github.com, nothing is stored.</div>
+  <div data-i="foot">PR Tracker v1.3.0 is open source under the MIT license. Data comes live from api.github.com, nothing is stored.</div>
 </footer>
 </div>
 <script>
@@ -262,7 +265,13 @@ const ORDER = ["changes-requested","ready","stale","no-response","waiting","draf
 const REVIEW_LIMIT = 15;
 let lastResult = null;
 
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function esc(s){
+  // Strip bidi overrides/isolates, line separators and BOM first: they can
+  // visually reorder a title or repo name even after HTML escaping.
+  return String(s).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\u2028\u2029\ufeff]/g,"")
+    .replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function num(v){const n=Number(v);return Number.isFinite(n)?Math.max(0,Math.trunc(n)):0;}
 function log(html){$("log").innerHTML=html;}
 function safeUrl(url){
   // Only https github.com links become clickable; a javascript: or other
@@ -337,7 +346,10 @@ function followUpDraft(pr){
   else if(pr.status==="no-response")body=`Hi, gentle ping on this PR, open for ${pr.openDays} days with no feedback yet. A quick look, or a pointer to the right reviewer, would mean a lot. Happy to change the approach if it does not fit.`;
   else if(pr.status==="stale")body=`Hi, following up on this PR, quiet for ${pr.age} days. It is still ready from my side and I can rebase on request. Please let me know if it should be closed instead.`;
   else body="Hi, checking in on this PR. Please let me know if you need anything else from my side to move it forward.";
-  return `[${pr.repo}#${pr.number}] ${pr.title}\n${body}\n${pr.url}`;
+  // A title containing @someone must not ping them when the draft is
+  // pasted into a comment; a zero-width space after @ prevents that.
+  const title=String(pr.title??"").replace(/@/g,"@\u200b");
+  return `[${pr.repo}#${pr.number}] ${title}\n${body}\n${pr.url}`;
 }
 async function gh(path){
   const r=await fetch("https://api.github.com"+path,{headers:{"Accept":"application/vnd.github+json"}});
@@ -353,13 +365,14 @@ async function scanUser(user,reviewBudget){
     const data=await gh(`/search/issues?q=${q}&per_page=100&page=${page}&sort=updated&order=desc`);
     const seenUrls=new Set(items.map(it=>it.html_url));
     items=items.concat((Array.isArray(data.items)?data.items:[]).filter(it=>it&&!seenUrls.has(it.html_url)));
-    if(!data.items||data.items.length<100||items.length>=(data.total_count||0))break;
+    if(!Array.isArray(data.items)||data.items.length<100||
+       (typeof data.total_count==="number"&&items.length>=data.total_count))break;
   }
   const prs=items.map(it=>({
     author:user,
     repo:String(it.repository_url||"").split("/repos/")[1]||"",
-    number:it.number,title:it.title,url:it.html_url,
-    draft:!!it.draft,comments:it.comments||0,
+    number:num(it.number),title:it.title,url:it.html_url,
+    draft:!!it.draft,comments:num(it.comments),
     age:ageDays(it.updated_at),openDays:ageDays(it.created_at),
     createdAt:it.created_at,review:null,firstResponseHours:null
   }));
@@ -369,7 +382,7 @@ async function scanUser(user,reviewBudget){
     const mdata=await gh(`/search/issues?q=${mq}&per_page=10&sort=updated&order=desc`);
     merged={total:typeof mdata.total_count==="number"?mdata.total_count:null,items:(Array.isArray(mdata.items)?mdata.items:[]).map(it=>({
       author:user,repo:String(it.repository_url||"").split("/repos/")[1]||"",
-      number:it.number,title:it.title,url:it.html_url,comments:it.comments||0,
+      number:num(it.number),title:it.title,url:it.html_url,comments:num(it.comments),
       mergedDate:it.closed_at?it.closed_at.slice(0,10):""}))};
   }catch(e){}
   const toCheck=prs.filter(p=>!p.draft).slice(0,reviewBudget);
@@ -429,9 +442,9 @@ function prCard(p,estimates,showAuthor){
   const est=estimateFor(p,estimates);
   const alert=p.alert!=="none"?`<span class="alert ${p.alert==="critical"?"critical":""}">${esc(p.alert)} alert</span>`:"";
   return `<div class="pr">
-    <span class="repo">${esc(p.repo)}#${p.number}</span>
+    <span class="repo">${esc(p.repo)}#${esc(p.number)}</span>
     <span class="pr-main"><a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener"><span class="title">${esc(p.title)}</span></a>
-    <span class="meta" style="display:block">${showAuthor?"@"+esc(p.author)+" · ":""}updated ${p.age}d ago · open ${p.openDays}d · ${p.comments} comment${p.comments===1?"":"s"}</span>
+    <span class="meta" style="display:block">${showAuthor?"@"+esc(p.author)+" · ":""}updated ${p.age}d ago · open ${p.openDays}d · ${esc(p.comments)} comment${p.comments===1?"":"s"}</span>
     <span class="prob"><span class="bar ${p.probability.label==="low"?"low":""}"><i style="width:${p.probability.score}%"></i></span>
     merge probability ${p.probability.score}% (${p.probability.label}, heuristic) · maintainer response ${esc(fmtHours(est.hours))} [${esc(est.basis)}]</span></span>
     ${alert}<span class="age">${p.age}d</span>
@@ -441,7 +454,7 @@ function prCard(p,estimates,showAuthor){
 function render(){
   const {users,results,prs,mergedTotal,mergedItems,estimates}=lastResult;
   const box=$("results");
-  if(!prs.length&&!mergedTotal){
+  if(!prs.length&&!mergedItems.length){
     box.innerHTML=`<div class="empty">no open pull requests found for ${esc(users.join(", "))}.</div>`;
     return;
   }
@@ -484,12 +497,12 @@ function render(){
     html+=`</section>`;
   }
   if(mergedItems.length){
-    html+=`<section class="group g-merged"><div class="group-head"><h2>[ recently merged ]</h2><span class="count">${mergedTotal}</span><p>the ones that landed. latest first.</p></div>`;
+    html+=`<section class="group g-merged"><div class="group-head"><h2>[ recently merged ]</h2><span class="count">${mergedTotal??"n/a"}</span><p>the ones that landed. latest first.</p></div>`;
     for(const p of mergedItems){
       html+=`<a class="pr" href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener">
-        <span class="repo">${esc(p.repo)}#${p.number}</span>
+        <span class="repo">${esc(p.repo)}#${esc(p.number)}</span>
         <span><span class="title">${esc(p.title)}</span>
-        <span class="meta" style="display:block">${users.length>1?"@"+esc(p.author)+" · ":""}merged ${esc(p.mergedDate)} · ${p.comments} comments</span></span>
+        <span class="meta" style="display:block">${users.length>1?"@"+esc(p.author)+" · ":""}merged ${esc(p.mergedDate)} · ${esc(p.comments)} comments</span></span>
         <span class="age">merged</span></a>`;
     }
     html+=`</section>`;

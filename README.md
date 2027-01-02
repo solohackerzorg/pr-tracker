@@ -32,6 +32,7 @@ PR Tracker solves this problem from your terminal. Give it a GitHub username and
 - Sorts pull requests by action priority, then by age
 - Detects changes requested, failing checks, merge conflicts, approved, stale, no response, waiting, and draft states
 - Filter output by status, for example only stale pull requests
+- Filter by repository with `--repo owner/repo` (repeatable, or a bare repo name for any owner), combined with every output format
 - JSON output for scripts, dashboards, and automation
 - Uses the official GitHub GraphQL API, no web scraping
 - Zero runtime dependencies, pure Python standard library
@@ -129,6 +130,16 @@ CSV export for a spreadsheet or weekly tracking sheet (respects the `--status`, 
 pr-tracker <github-username> --csv > weekly-prs.csv
 ```
 
+Only the pull requests in specific repositories (repeat `--repo` for
+several, or pass a bare repo name to match any owner; it combines with
+`--status`, `--queue`, `--alerts` and every output format, while the
+summary counts still cover all open pull requests):
+
+```bash
+pr-tracker <github-username> --repo owner/project --repo other/tool
+pr-tracker <github-username> --repo project --csv > project-prs.csv
+```
+
 Team view with the review queue, follow-up drafts and contributor stats:
 
 ```bash
@@ -213,7 +224,7 @@ Contributions are welcome. Bug reports, feature requests, and pull requests that
 
 ## Roadmap
 
-- Repository and label filters
+- Label filters
 - GitHub Actions scheduled report
 - Configurable stale and no response thresholds
 

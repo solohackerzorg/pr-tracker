@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.3.0
+
+- New `--repo` filter: `--repo owner/repo` shows only pull requests in
+  that repository, repeat it for several repositories, or pass a bare
+  repo name to match any owner. Matching is case-insensitive and it
+  combines with `--status`, `--queue`, `--alerts`, `--json`,
+  `--markdown` and `--csv`. Summary counts still cover all open pull
+  requests, like the other filters.
+- Bidi spoofing fixed: Unicode direction overrides, isolates, line
+  separators and stray BOM characters in titles, repo names and API
+  messages are stripped before printing, exporting or rendering in the
+  web demo, so external text cannot visually reorder a line.
+- CSV formula guard widened: a leading BOM can no longer hide a formula
+  character, and cells starting with `|` (a DDE command in some
+  spreadsheet apps) are neutralised like `=`, `+`, `-` and `@`.
+- Follow-up drafts no longer ping people named in a PR title: `@` in the
+  title is neutralised in the CLI draft, the Markdown report and the web
+  demo copy button. Markdown drafts also escape heading, quote, list
+  and emphasis characters, so a multi-line title cannot inject report
+  structure.
+- Malformed API numbers cannot crash or corrupt the fetch: `Infinity`
+  and `NaN` values coerce to 0, negative counts clamp to 0, an oversized
+  API response is rejected cleanly instead of exhausting memory, and a
+  pagination cursor that stops advancing ends the fetch instead of
+  refetching the same page.
+- A suggested follow-up date is never in the past; an overdue follow-up
+  is due today.
+- Web demo: PR numbers and comment counts from the API are coerced and
+  escaped before rendering, an unknown merged total shows `n/a` in the
+  merged group instead of the literal text `null`, recently merged PRs
+  are no longer hidden when there are no open PRs, a missing
+  `total_count` no longer truncates the scan at the first page, and long
+  repository names wrap on small screens.
+- `--follow-ups` combined with `--csv` now warns on stderr instead of
+  being silently ignored; stdout stays pure CSV.
+
 ## 1.2.0
 
 - New `--csv` export for spreadsheets and weekly tracking. It respects the

@@ -3,11 +3,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import urllib.error
 
 from . import __version__
-from .core import (contributor_stats, csv_report, follow_up_draft,
+from .core import (contributor_stats, csv_report, filter_by_repo,
+                   follow_up_draft,
                    markdown_report, merge_probability, pr_to_dict,
                    response_estimate_for, response_estimates, review_queue,
                    sanitize_terminal, sort_prs, summary, team_stats)
@@ -44,6 +46,9 @@ def _run(argv=None):
                      help="Output CSV for spreadsheets and weekly tracking")
     p.add_argument("--status", choices=STATUSES,
                    help="Only show one status, for example stale")
+    p.add_argument("--repo", action="append", default=[], metavar="OWNER/REPO",
+                   help="Only show PRs in this repository (repeatable; "
+                        "a bare repo name matches any owner)")
     p.add_argument("--queue", action="store_true",
                    help="Show only the review queue (waiting on reviewers)")
     p.add_argument("--alerts", action="store_true",
@@ -54,6 +59,12 @@ def _run(argv=None):
                    help="Include merged/closed contributor stats (extra API call)")
     args = p.parse_args(argv)
     try:
+        for repo in args.repo:
+            if not re.fullmatch(r"[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)?",
+                                repo.strip()):
+                raise ValueError(
+                    f"invalid --repo value: {repo!r} "
+                    "(use owner/repo or a bare repo name)")
         # Dedupe case-insensitively (and "@alice" vs "alice") so the same
         # person is never fetched twice or double counted in team view.
         authors, seen_authors = [], set()
@@ -74,7 +85,7 @@ def _run(argv=None):
 
     all_prs = sort_prs([pr for prs in by_author.values() for pr in prs])
     estimates = response_estimates(all_prs)
-    shown = all_prs
+    shown = filter_by_repo(all_prs, args.repo)
     if args.status:
         shown = [x for x in shown if x.status == args.status]
     if args.queue:
@@ -91,6 +102,10 @@ def _run(argv=None):
                                           c.get("closed_unmerged"))
 
     if args.csv:
+        if args.follow_ups:
+            print("pr-tracker: --follow-ups has no effect with --csv; "
+                  "use --markdown --follow-ups or --json for drafts",
+                  file=sys.stderr)
         print(csv_report(shown), end="")
         return 0
 

@@ -212,11 +212,11 @@ def test_demo_sanitises_hrefs_and_bot_approvals():
     assert "endsWith(\"[bot]\")" in html
     # Bot/author reviews must not set the approval state.
     assert "isBotOrAuthor" in html
-    assert "1.2.0" in html
+    assert "1.3.0" in html
     assert "--csv" in html
 
 
-def test_version_is_1_2_0():
+def test_version_is_current():
     import pr_tracker
-    assert pr_tracker.__version__ == "1.2.0"
-    assert 'version = "1.2.0"' in (ROOT / "pyproject.toml").read_text()
+    assert pr_tracker.__version__ == "1.3.0"
+    assert 'version = "1.3.0"' in (ROOT / "pyproject.toml").read_text()
